@@ -17,6 +17,12 @@ import { FieldError } from '../FieldError/FieldError';
 import { FieldLabel } from '../FieldLabel/FieldLabel';
 import type { MultiSelectProps } from './types';
 
+const splitChips = (text: string) =>
+  text
+    .split(',')
+    .map((chip) => chip.trim())
+    .filter((chip) => chip.length > 0);
+
 export const MultiSelect = ({
   value,
   onChange,
@@ -44,15 +50,23 @@ export const MultiSelect = ({
     return Math.ceil(Math.max(textWidth + 4, 2));
   }, [inputValue]);
 
-  const addChip = () => {
-    const chip = inputValue.trim();
-    if (!chip.length) return;
-
-    if (isPresent(validateValue) && !validateValue([chip])) return;
-
-    onChange([...value.slice(0, cursorPosition), chip, ...value.slice(cursorPosition)]);
-    setCursor(cursorPosition + 1);
+  const commitChips = (chips: string[]) => {
+    onChange([
+      ...value.slice(0, cursorPosition),
+      ...chips,
+      ...value.slice(cursorPosition),
+    ]);
+    setCursor(cursorPosition + chips.length);
     setInputValue('');
+  };
+
+  const addChip = () => {
+    const chips = splitChips(inputValue);
+    if (!chips.length) return;
+
+    if (isPresent(validateValue) && !validateValue(chips)) return;
+
+    commitChips(chips);
   };
 
   const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
@@ -63,22 +77,17 @@ export const MultiSelect = ({
       inputValue.slice(0, selectionStart) +
       event.clipboardData.getData('text') +
       inputValue.slice(selectionEnd);
-    const chips = text
-      .split(',')
-      .map((chip) => chip.trim())
-      .filter((chip) => chip.length > 0);
+    const chips = splitChips(text);
     if (chips.length < 2) return;
 
     event.preventDefault();
-    if (isPresent(validateValue) && !validateValue(chips)) return;
+    if (isPresent(validateValue) && !validateValue(chips)) {
+      setInputValue(text);
+      onInputChange?.(text);
+      return;
+    }
 
-    onChange([
-      ...value.slice(0, cursorPosition),
-      ...chips,
-      ...value.slice(cursorPosition),
-    ]);
-    setCursor(cursorPosition + chips.length);
-    setInputValue('');
+    commitChips(chips);
   };
 
   const removeChip = (index: number) => {

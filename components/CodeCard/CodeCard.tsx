@@ -40,8 +40,9 @@ export const CodeCard = ({
                 {({ show, isOpen }) => (
                   <IconButton
                     onClick={() => {
-                      void writeToClipboard(value);
-                      show();
+                      void writeToClipboard(value).then((copied) => {
+                        if (copied) show();
+                      });
                     }}
                     icon={!isOpen ? 'copy' : 'check-filled'}
                     className={clsx({ copied: isOpen })}

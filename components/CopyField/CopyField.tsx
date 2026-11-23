@@ -38,7 +38,9 @@ export const CopyField = ({
               <button
                 type="button"
                 onClick={() => {
-                  void writeToClipboard(text).then(show);
+                  void writeToClipboard(text).then((copied) => {
+                    if (copied) show();
+                  });
                 }}
               >
                 <Icon icon={!isOpen ? 'copy' : 'check-filled'} size={20} />
