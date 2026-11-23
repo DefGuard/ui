@@ -1,9 +1,9 @@
 import './style.scss';
 import clsx from 'clsx';
-import { useEffect, useState } from 'react';
 import { useClipboard } from '../../hooks/useClipboard';
 import { ThemeVariable } from '../../types';
 import { downloadText } from '../../utils/download';
+import { ActionTooltip } from '../ActionTooltip/ActionTooltip';
 import { Icon } from '../Icon';
 import { IconButton } from '../IconButton/IconButton';
 import type { CodeCardProps } from './types';
@@ -18,21 +18,15 @@ const sanitizeFilename = (title: string) => {
   return sanitized.length > 0 ? sanitized : 'code-card';
 };
 
-export const CodeCard = ({ title, value, copy, download }: CodeCardProps) => {
-  const [copied, setCopied] = useState(false);
+export const CodeCard = ({
+  title,
+  value,
+  copy,
+  copyTooltip,
+  download,
+  downloadTooltip,
+}: CodeCardProps) => {
   const { writeToClipboard } = useClipboard();
-
-  useEffect(() => {
-    if (!copied) return;
-
-    const timeout = setTimeout(() => {
-      setCopied(false);
-    }, 1500);
-
-    return () => {
-      clearTimeout(timeout);
-    };
-  }, [copied]);
 
   return (
     <div className={clsx('code-card')}>
@@ -42,22 +36,31 @@ export const CodeCard = ({ title, value, copy, download }: CodeCardProps) => {
           <p className="card-title">{title}</p>
           <div className="actions">
             {copy && (
-              <IconButton
-                onClick={() => {
-                  void writeToClipboard(value);
-                  setCopied(true);
-                }}
-                icon={!copied ? 'copy' : 'check-filled'}
-                className={clsx({ copied })}
-              />
+              <ActionTooltip text={copyTooltip}>
+                {({ show, isOpen }) => (
+                  <IconButton
+                    onClick={() => {
+                      void writeToClipboard(value);
+                      show();
+                    }}
+                    icon={!isOpen ? 'copy' : 'check-filled'}
+                    className={clsx({ copied: isOpen })}
+                  />
+                )}
+              </ActionTooltip>
             )}
             {download && (
-              <IconButton
-                onClick={() => {
-                  downloadText(value, sanitizeFilename(title));
-                }}
-                icon="download"
-              />
+              <ActionTooltip text={downloadTooltip}>
+                {({ show }) => (
+                  <IconButton
+                    onClick={() => {
+                      downloadText(value, sanitizeFilename(title));
+                      show();
+                    }}
+                    icon="download"
+                  />
+                )}
+              </ActionTooltip>
             )}
           </div>
         </div>
