@@ -2,6 +2,48 @@
   right: 0;
   top: 0;
   position: sticky;
+  z-index: 1;
   background-color: inherit;
   box-sizing: border-box;
+}
+
+// the cell's own background is clipped by its rounded corner, so headers scrolled under
+// the sticky cell would show outside it; pseudo elements repaint it with an opaque corner
+.table-header .table-cell.edit-cell {
+  overflow: visible;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -1px -1px -1px 0;
+  }
+
+  &::before {
+    background-color: var(--bg-default);
+  }
+
+  &::after {
+    box-sizing: border-box;
+    background-color: var(--bg-disabled);
+    border: var(--border-1) solid var(--border-disabled);
+    border-left: 0;
+    border-top-right-radius: var(--radius-lg);
+  }
+}
+
+.table-scroll.end-overflow {
+  .table-header .table-cell.edit-cell::after {
+    border-left: var(--border-1) solid var(--border-disabled);
+  }
+
+  // box-shadow instead of border so toggling the floating state doesn't shift the layout,
+  // the right line stands in for the row border scrolled out of view
+  .table-row-container .table-cell.edit-cell {
+    // body cell sits inside the row borders, header cell doesn't, widen so the separators line up
+    margin-left: -2px;
+    box-shadow:
+      inset 1px 0 0 var(--border-disabled),
+      inset -1px 0 0 var(--border-disabled);
+  }
 }

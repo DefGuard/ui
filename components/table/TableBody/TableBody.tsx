@@ -139,6 +139,40 @@ const useTableHeight = (tableRef: RefObject<HTMLDivElement | null>, enabled: boo
   return maxHeight;
 };
 
+// toggled on the DOM so the sticky end column styling never re-renders the rows
+const useEndOverflowClass = (scrollRef: RefObject<HTMLDivElement | null>) => {
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+
+    let frame: number | null = null;
+    const update = () => {
+      frame = null;
+      // 1px slack, scrollLeft is fractional under display scaling
+      const overflowsEnd =
+        element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+      element.classList.toggle('end-overflow', overflowsEnd);
+    };
+    const scheduleUpdate = () => {
+      if (frame === null) frame = requestAnimationFrame(update);
+    };
+
+    update();
+
+    element.addEventListener('scroll', scheduleUpdate, { passive: true });
+    const observer = new ResizeObserver(scheduleUpdate);
+    observer.observe(element);
+    // the body min-width follows --table-width, so it resizes with the columns
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+
+    return () => {
+      element.removeEventListener('scroll', scheduleUpdate);
+      observer.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [scrollRef]);
+};
+
 type Props<TData extends RowData> = {
   table: DgTable<TData, unknown>;
   hasNextPage?: boolean;
@@ -174,6 +208,7 @@ export const TableBody = <T extends RowData>({
   const { rows } = table.getRowModel();
   const scrollParentRef = useRef<HTMLDivElement>(null);
   const maxTableHeight = useTableHeight(scrollParentRef, !isPresent(maxVisibleRows));
+  useEndOverflowClass(scrollParentRef);
 
   // v9 table.options holds only user options, so apply the library defaults here
   const hasExpandColumn = table.options.enableExpanding ?? false;

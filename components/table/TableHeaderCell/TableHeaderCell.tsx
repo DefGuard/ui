@@ -19,6 +19,7 @@ import type { SelectionOption } from '../../../../components/SelectionSection/ty
 import { isPresent } from '../../../utils/isPresent';
 import { Icon } from '../../Icon';
 import { IconKind, type IconKindValue } from '../../Icon/icon-types';
+import { tableEditColumnId } from '../consts';
 import { TableHeaderFilterFloating } from '../TableHeaderFilterFloating/TableHeaderFilterFloating';
 import type { DgHeader } from '../tableFeatures';
 import { getHeaderCellCapabilities } from '../utils/getHeaderCellCapabilities';
@@ -93,6 +94,7 @@ export const TableHeaderCell = <TData extends RowData>({ header }: Props<TData>)
         style={{
           width: `calc(var(--col-${header.id}-size) * 1px)`,
         }}
+        className={clsx({ 'edit-cell': header.column.id === tableEditColumnId })}
         empty
       />
     );
