@@ -2,7 +2,6 @@ import { flexRender, type RowData } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import Skeleton from 'react-loading-skeleton';
 import './style.scss';
-import { useDebounce, useWindowSize } from '@uidotdev/usehooks';
 import clsx from 'clsx';
 import { range } from 'lodash-es';
 import {
@@ -12,8 +11,10 @@ import {
   type RefObject,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import { useInView } from 'react-intersection-observer';
 import { isPresent } from '../../../utils/isPresent';
@@ -36,16 +37,82 @@ const minimalTableHeight = tableHeaderHeight + tableRowHeight * 8;
 const getFlexColumnBaseSize = <TData extends RowData>({ columnDef }: DgColumn<TData>) =>
   Math.max(columnDef.size ?? 150, columnDef.minSize ?? 20);
 
-const useTableHeight = (tableRef: RefObject<HTMLDivElement | null>) => {
-  const windowSizing = useWindowSize();
-  const windowHeight = useDebounce(windowSizing.height, 150);
+const getScrollContainer = (element: HTMLElement): HTMLElement => {
+  let current = element.parentElement;
+  while (current) {
+    const { overflowY } = getComputedStyle(current);
+    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') {
+      return current;
+    }
+    current = current.parentElement;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+};
 
-  const maxHeight = useMemo(() => {
-    if (!windowHeight || !tableRef.current) return null;
-    const rect = tableRef.current.getBoundingClientRect();
-    const height = windowHeight - rect.top;
-    return Math.max(minimalTableHeight, height);
-  }, [tableRef.current, windowHeight]);
+const toPx = (value: string) => Number.parseFloat(value) || 0;
+
+const getBottomInsets = (element: HTMLElement, container: HTMLElement) => {
+  let insets = toPx(getComputedStyle(element).marginBottom);
+  let current = element.parentElement;
+  while (current && current !== container) {
+    const style = getComputedStyle(current);
+    insets +=
+      toPx(style.paddingBottom) +
+      toPx(style.borderBottomWidth) +
+      toPx(style.marginBottom);
+    current = current.parentElement;
+  }
+  return insets + toPx(getComputedStyle(container).paddingBottom);
+};
+
+const measureAvailableHeight = (element: HTMLElement, container: HTMLElement) => {
+  const containerRect = container.getBoundingClientRect();
+  const elementRect = element.getBoundingClientRect();
+  // clientHeight is rounded to an integer, rect height is not; take the smaller one so
+  // fractional layouts (display scaling) never overflow the container by a subpixel.
+  const viewportHeight = Math.min(
+    container.clientHeight,
+    containerRect.height - container.clientTop,
+  );
+  const offsetTop =
+    elementRect.top - containerRect.top - container.clientTop + container.scrollTop;
+  const available = viewportHeight - offsetTop - getBottomInsets(element, container);
+  return Math.max(minimalTableHeight, Math.floor(available));
+};
+
+const useTableHeight = (tableRef: RefObject<HTMLDivElement | null>, enabled: boolean) => {
+  const [maxHeight, setMaxHeight] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const element = tableRef.current;
+    if (!enabled || !element) return;
+    const container = getScrollContainer(element);
+
+    let frame: number | null = null;
+    const update = () => {
+      frame = null;
+      setMaxHeight(measureAvailableHeight(element, container));
+    };
+    const scheduleUpdate = () => {
+      if (frame === null) frame = requestAnimationFrame(update);
+    };
+
+    update();
+
+    // Ancestors resize when content above the table changes, the container when the window does.
+    const observer = new ResizeObserver(scheduleUpdate);
+    let current = element.parentElement;
+    while (current && current !== container) {
+      observer.observe(current);
+      current = current.parentElement;
+    }
+    observer.observe(container);
+
+    return () => {
+      observer.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [tableRef, enabled]);
 
   return maxHeight;
 };
@@ -84,7 +151,7 @@ export const TableBody = <T extends RowData>({
 
   const { rows } = table.getRowModel();
   const scrollParentRef = useRef<HTMLDivElement>(null);
-  const maxTableHeight = useTableHeight(scrollParentRef);
+  const maxTableHeight = useTableHeight(scrollParentRef, !isPresent(maxVisibleRows));
 
   // v9 table.options holds only user options, so apply the library defaults here
   const hasExpandColumn = table.options.enableExpanding ?? false;

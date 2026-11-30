@@ -21,6 +21,7 @@ import { Icon } from '../../Icon';
 import { IconKind, type IconKindValue } from '../../Icon/icon-types';
 import { TableHeaderFilterFloating } from '../TableHeaderFilterFloating/TableHeaderFilterFloating';
 import type { DgHeader } from '../tableFeatures';
+import { getHeaderCellCapabilities } from '../utils/getHeaderCellCapabilities';
 
 type Props<TData extends RowData> = {
   header: DgHeader<TData>;
@@ -29,25 +30,21 @@ type Props<TData extends RowData> = {
 export const TableHeaderCell = <TData extends RowData>({ header }: Props<TData>) => {
   const isDraggingRef = useRef(false);
   const suppressSortOnNextClickRef = useRef(false);
-  const isSortable = header.column.columnDef.enableSorting;
   const filterOptions = header.column.columnDef.meta?.filterOptions as
     | SelectionOption<string | number>[]
     | undefined;
   const filterMessages = header.getContext().table.options.meta?.filterMessages;
+  const {
+    sortable: isSortable,
+    filterable: isFilterable,
+    empty: isEmpty,
+  } = getHeaderCellCapabilities(header.column.columnDef, isPresent(filterMessages));
   const selectedFilters = () => {
     const values = header.column.getFilterValue() as Array<number | string>;
     return new Set(values);
   };
-  const isFilterable =
-    header.column.columnDef.enableColumnFilter &&
-    isPresent(filterOptions) &&
-    isPresent(filterMessages);
 
   const headerSorting = header.column.getIsSorted();
-
-  const isEmpty =
-    typeof header.column.columnDef.header === 'string' &&
-    header.column.columnDef.header.length === 0;
 
   const sortingIcon = useMemo((): IconKindValue => {
     if (!headerSorting) return IconKind.Sortable;
