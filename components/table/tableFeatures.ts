@@ -33,7 +33,7 @@ import {
 } from '@tanstack/react-table';
 import dayjs from 'dayjs';
 
-const sortFn_dateIso = constructSortFn({
+const dateIsoSortFn = constructSortFn({
   sort: (first: string, second: string) =>
     dayjs(first).valueOf() - dayjs(second).valueOf(),
 });
@@ -54,7 +54,7 @@ export const defguardTableFeatures = tableFeatures({
     basic: sortFn_basic,
     datetime: sortFn_datetime,
     text: sortFn_text,
-    dateIso: sortFn_dateIso,
+    dateIso: dateIsoSortFn,
   },
   filterFns: {
     arrIncludes: filterFn_arrIncludes,

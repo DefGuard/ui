@@ -86,37 +86,27 @@ export const TableBody = <T extends RowData>({
   const scrollParentRef = useRef<HTMLDivElement>(null);
   const maxTableHeight = useTableHeight(scrollParentRef);
 
-  const canExpand = table.options.enableExpanding;
-  const canSelect = table.options.enableRowSelection;
+  // v9 table.options holds only user options, so apply the library defaults here
+  const hasExpandColumn = table.options.enableExpanding ?? false;
+  const hasSelectColumn = Boolean(table.options.enableRowSelection ?? true);
 
-  const gridColsDef = useMemo(() => {
-    let colsLength = table.getAllFlatColumns().length;
-    const canRowsExpand = table.options.enableExpanding;
-    const canRowsSelect = table.options.enableRowSelection;
-    if (canRowsExpand) {
-      colsLength++;
-    }
-    if (canRowsSelect) {
-      colsLength++;
-    }
-    return range(colsLength)
-      .map((index) => `var(--grid-column-${index})`)
-      .join(' ');
-  }, [table]);
+  let gridColsLength = table.getAllFlatColumns().length;
+  if (hasExpandColumn) gridColsLength++;
+  if (hasSelectColumn) gridColsLength++;
+  const gridColsDef = range(gridColsLength)
+    .map((index) => `var(--grid-column-${index})`)
+    .join(' ');
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: needs to recalculate on sizing changes
   const columnSizeVars = useMemo(() => {
     const headers = table.getFlatHeaders();
     const colSizes: { [key: string]: number } = {};
-    const canRowsExpand = table.options.enableExpanding;
-    const canRowsSelect = table.options.enableRowSelection;
-    // assign static sizing to extra columns at the start of the row
     let iterIndex = 0;
-    if (canRowsExpand) {
+    if (hasExpandColumn) {
       colSizes['--col-0-size'] = tableActionColumnSize;
       iterIndex += 1;
     }
-    if (canRowsSelect) {
+    if (hasSelectColumn) {
       colSizes[`--col-${iterIndex}-size`] = tableActionColumnSize;
       iterIndex += 1;
     }
@@ -126,19 +116,25 @@ export const TableBody = <T extends RowData>({
       iterIndex += 1;
     }
     return colSizes;
-  }, [table.state.columnResizing, table.state.columnSizing, table.getFlatHeaders]);
+  }, [
+    hasExpandColumn,
+    hasSelectColumn,
+    table.state.columnResizing,
+    table.state.columnSizing,
+    table.getFlatHeaders,
+  ]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: needs to be like this
   const tableWidth = useMemo(() => {
     let tableSize = table.getTotalSize();
-    if (canExpand) {
+    if (hasExpandColumn) {
       tableSize += tableActionColumnSize;
     }
-    if (canSelect) {
+    if (hasSelectColumn) {
       tableSize += tableActionColumnSize;
     }
     return Math.max(tableSize);
-  }, [canExpand, canSelect, table.getTotalSize()]);
+  }, [hasExpandColumn, hasSelectColumn, table.getTotalSize()]);
 
   const virtualizedPaddingBottom = useMemo(() => {
     if (isPresent(maxVisibleRows)) return tableHeaderHeight;
@@ -176,8 +172,8 @@ export const TableBody = <T extends RowData>({
     if (!flexColumns.length) return;
 
     const actionColumnsWidth =
-      (table.options.enableExpanding ? tableActionColumnSize : 0) +
-      (table.options.enableRowSelection ? tableActionColumnSize : 0);
+      (hasExpandColumn ? tableActionColumnSize : 0) +
+      (hasSelectColumn ? tableActionColumnSize : 0);
 
     let fixedColumnsWidth = 0;
     let flexBaseWidth = 0;
@@ -225,7 +221,9 @@ export const TableBody = <T extends RowData>({
     const observer = new ResizeObserver(() => applyFlexSizing(scrollParent));
     observer.observe(scrollParent);
     applyFlexSizing(scrollParent);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, []);
 
   return (
@@ -254,7 +252,7 @@ export const TableBody = <T extends RowData>({
           }}
         >
           <TableHeader>
-            {table.options.enableRowSelection && (
+            {hasSelectColumn && (
               <TableSelectionCell
                 selected={table.getIsAllRowsSelected()}
                 onClick={() => {
@@ -262,7 +260,7 @@ export const TableBody = <T extends RowData>({
                 }}
               />
             )}
-            {table.options.enableExpanding && <TableCell empty />}
+            {hasExpandColumn && <TableCell empty />}
             {table.getHeaderGroups()[0].headers.map((header) => {
               return <TableHeaderCell header={header} key={header.id} />;
             })}
@@ -300,7 +298,7 @@ export const TableBody = <T extends RowData>({
                       }}
                     />
                   )}
-                  {table.options.enableExpanding && <TableExpandCell row={row} />}
+                  {hasExpandColumn && <TableExpandCell row={row} />}
                   {row.getAllCells().map((cell) => (
                     <Fragment key={cell.id}>
                       <TableCellContext value={cell}>
@@ -311,10 +309,8 @@ export const TableBody = <T extends RowData>({
                 </TableRowContainer>
                 {isExpanded && isPresent(expandedHeaders) && (
                   <TableExpandedRowHeader
-                    canExpand={table.options.enableExpanding ?? false}
-                    canSelect={
-                      (table.options.enableRowSelection as boolean | undefined) ?? false
-                    }
+                    canExpand={hasExpandColumn}
+                    canSelect={hasSelectColumn}
                     headersData={expandedHeaders}
                     style={{
                       gridTemplateColumns: gridColsDef,
