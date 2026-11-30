@@ -1,4 +1,4 @@
-import { flexRender, type Header } from '@tanstack/react-table';
+import { flexRender, type RowData } from '@tanstack/react-table';
 import { TableCell } from '../TableCell/TableCell';
 import './style.scss';
 import {
@@ -20,12 +20,13 @@ import { isPresent } from '../../../utils/isPresent';
 import { Icon } from '../../Icon';
 import { IconKind, type IconKindValue } from '../../Icon/icon-types';
 import { TableHeaderFilterFloating } from '../TableHeaderFilterFloating/TableHeaderFilterFloating';
+import type { DgHeader } from '../tableFeatures';
 
-type Props<TData> = {
-  header: Header<TData, unknown>;
+type Props<TData extends RowData> = {
+  header: DgHeader<TData>;
 };
 
-export const TableHeaderCell = <TData extends object>({ header }: Props<TData>) => {
+export const TableHeaderCell = <TData extends RowData>({ header }: Props<TData>) => {
   const isDraggingRef = useRef(false);
   const suppressSortOnNextClickRef = useRef(false);
   const isSortable = header.column.columnDef.enableSorting;

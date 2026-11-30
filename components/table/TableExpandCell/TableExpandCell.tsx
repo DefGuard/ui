@@ -1,14 +1,15 @@
 import { IconButton } from '../../IconButton/IconButton';
 import './style.scss';
-import type { Row } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/react-table';
 import clsx from 'clsx';
 import { TableCell } from '../TableCell/TableCell';
+import type { DgRow } from '../tableFeatures';
 
-type Props<T extends object> = {
-  row: Row<T>;
+type Props<T extends RowData> = {
+  row: DgRow<T>;
 };
 
-export const TableExpandCell = <T extends object>({ row }: Props<T>) => {
+export const TableExpandCell = <T extends RowData>({ row }: Props<T>) => {
   const expanded = row.getIsExpanded();
   const canExpand = row.getCanExpand();
   const canSelect = row.getCanSelect();

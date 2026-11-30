@@ -1,4 +1,4 @@
-import { type Column, flexRender, type Row, type Table } from '@tanstack/react-table';
+import { flexRender, type RowData } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import Skeleton from 'react-loading-skeleton';
 import './style.scss';
@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
 } from 'react';
@@ -25,13 +26,14 @@ import { TableHeader } from '../TableHeader/TableHeader';
 import { TableHeaderCell } from '../TableHeaderCell/TableHeaderCell';
 import { TableRowContainer } from '../TableRowContainer/TableRowContainer';
 import { TableSelectionCell } from '../TableSelectionCell/TableSelectionCell';
+import type { DgColumn, DgRow, DgTable } from '../tableFeatures';
 
 const tableHeaderHeight = 36;
 const tableRowHeight = 48;
 
 const minimalTableHeight = tableHeaderHeight + tableRowHeight * 8;
 
-const getFlexColumnBaseSize = <TData,>({ columnDef }: Column<TData, unknown>) =>
+const getFlexColumnBaseSize = <TData extends RowData>({ columnDef }: DgColumn<TData>) =>
   Math.max(columnDef.size ?? 150, columnDef.minSize ?? 20);
 
 const useTableHeight = (tableRef: RefObject<HTMLDivElement | null>) => {
@@ -48,17 +50,17 @@ const useTableHeight = (tableRef: RefObject<HTMLDivElement | null>) => {
   return maxHeight;
 };
 
-type Props<TData> = {
-  table: Table<TData>;
+type Props<TData extends RowData> = {
+  table: DgTable<TData>;
   hasNextPage?: boolean;
   loadingNextPage?: boolean;
   expandedHeaders?: string[];
-  renderExpandedRow?: (row: Row<TData>, isLast?: boolean) => ReactNode;
+  renderExpandedRow?: (row: DgRow<TData>, isLast?: boolean) => ReactNode;
   onNextPage?: () => void;
   maxVisibleRows?: number;
 } & HTMLProps<HTMLDivElement>;
 
-export const TableBody = <T extends object>({
+export const TableBody = <T extends RowData>({
   table,
   className,
   expandedHeaders,
@@ -124,11 +126,7 @@ export const TableBody = <T extends object>({
       iterIndex += 1;
     }
     return colSizes;
-  }, [
-    table.getState().columnSizingInfo,
-    table.getState().columnSizing,
-    table.getFlatHeaders,
-  ]);
+  }, [table.state.columnResizing, table.state.columnSizing, table.getFlatHeaders]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: needs to be like this
   const tableWidth = useMemo(() => {
@@ -168,68 +166,67 @@ export const TableBody = <T extends object>({
     paddingEnd: virtualizedPaddingBottom,
   });
 
-  useEffect(() => {
-    const scrollParent = scrollParentRef.current;
-    if (!scrollParent) return;
+  const applyFlexSizing = useEffectEvent((scrollParent: HTMLDivElement) => {
+    const width = scrollParent.clientWidth;
+    if (!width) return;
 
-    const applyFlexSizing = () => {
-      const width = scrollParent.clientWidth;
-      if (!width) return;
+    const columns = table.getVisibleLeafColumns();
+    const flexColumns = columns.filter((column) => column.columnDef.meta?.flex);
 
-      const columns = table.getVisibleLeafColumns();
-      const flexColumns = columns.filter((column) => column.columnDef.meta?.flex);
+    if (!flexColumns.length) return;
 
-      if (!flexColumns.length) return;
+    const actionColumnsWidth =
+      (table.options.enableExpanding ? tableActionColumnSize : 0) +
+      (table.options.enableRowSelection ? tableActionColumnSize : 0);
 
-      const actionColumnsWidth =
-        (table.options.enableExpanding ? tableActionColumnSize : 0) +
-        (table.options.enableRowSelection ? tableActionColumnSize : 0);
+    let fixedColumnsWidth = 0;
+    let flexBaseWidth = 0;
+    for (const column of columns) {
+      if (column.columnDef.meta?.flex) {
+        flexBaseWidth += getFlexColumnBaseSize(column);
+      } else {
+        fixedColumnsWidth += column.getSize();
+      }
+    }
 
-      let fixedColumnsWidth = 0;
-      let flexBaseWidth = 0;
-      for (const column of columns) {
-        if (column.columnDef.meta?.flex) {
-          flexBaseWidth += getFlexColumnBaseSize(column);
-        } else {
-          fixedColumnsWidth += column.getSize();
+    const availableFlexWidth = Math.max(
+      flexBaseWidth,
+      width - actionColumnsWidth - fixedColumnsWidth,
+    );
+
+    const totalFlexBase = flexBaseWidth || flexColumns.length;
+    table.setColumnSizing((prev) => {
+      const next = { ...prev };
+      let changed = false;
+
+      for (const column of flexColumns) {
+        const baseSize = flexBaseWidth ? getFlexColumnBaseSize(column) : 1;
+        const nextSize = Math.round((baseSize / totalFlexBase) * availableFlexWidth);
+        const minSize = column.columnDef.minSize ?? 20;
+        const maxSize = column.columnDef.maxSize;
+        const clampedSize = Math.max(
+          minSize,
+          isPresent(maxSize) ? Math.min(maxSize, nextSize) : nextSize,
+        );
+
+        if (next[column.id] !== clampedSize) {
+          next[column.id] = clampedSize;
+          changed = true;
         }
       }
 
-      const availableFlexWidth = Math.max(
-        flexBaseWidth,
-        width - actionColumnsWidth - fixedColumnsWidth,
-      );
+      return changed ? next : prev;
+    });
+  });
 
-      const totalFlexBase = flexBaseWidth || flexColumns.length;
-      table.setColumnSizing((prev) => {
-        const next = { ...prev };
-        let changed = false;
-
-        for (const column of flexColumns) {
-          const baseSize = flexBaseWidth ? getFlexColumnBaseSize(column) : 1;
-          const nextSize = Math.round((baseSize / totalFlexBase) * availableFlexWidth);
-          const minSize = column.columnDef.minSize ?? 20;
-          const maxSize = column.columnDef.maxSize;
-          const clampedSize = Math.max(
-            minSize,
-            isPresent(maxSize) ? Math.min(maxSize, nextSize) : nextSize,
-          );
-
-          if (next[column.id] !== clampedSize) {
-            next[column.id] = clampedSize;
-            changed = true;
-          }
-        }
-
-        return changed ? next : prev;
-      });
-    };
-
-    const observer = new ResizeObserver(applyFlexSizing);
+  useEffect(() => {
+    const scrollParent = scrollParentRef.current;
+    if (!scrollParent) return;
+    const observer = new ResizeObserver(() => applyFlexSizing(scrollParent));
     observer.observe(scrollParent);
-    applyFlexSizing();
+    applyFlexSizing(scrollParent);
     return () => observer.disconnect();
-  }, [table]);
+  }, []);
 
   return (
     <div
