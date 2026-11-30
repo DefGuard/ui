@@ -4,10 +4,15 @@
   width: 100%;
 }
 
+.table-scroll {
+  overflow: auto;
+}
+
 .table-virtual-body {
+  position: relative;
   width: 100%;
   max-width: 100%;
-  position: relative;
+  min-width: calc(var(--table-width) * 1px);
 
   & > .header-row {
     position: sticky;
@@ -15,16 +20,20 @@
     z-index: 1;
   }
 
-  .virtual-row.expanded {
-    & > .table-row-container:last-child {
-      border-bottom: var(--border-1) solid var(--border-emphasis);
+  .virtual-row {
+    position: absolute;
+    width: 100%;
+    min-width: calc(var(--table-width) * 1px);
+
+    &.expanded {
+      & > .table-row-container:last-child {
+        border-bottom: var(--border-1) solid var(--border-emphasis);
+      }
     }
   }
 
   .load-more-row {
-    content: '';
     position: absolute;
-    bottom: 35px;
     left: 0;
     height: 48px;
     width: 100%;
@@ -35,8 +44,10 @@
     border-bottom-left-radius: var(--radius-lg);
     border-bottom-right-radius: var(--radius-lg);
     overflow: hidden;
+    line-height: 0;
 
     .react-loading-skeleton {
+      display: block;
       height: 48px;
       border-radius: 0;
     }

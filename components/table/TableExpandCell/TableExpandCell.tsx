@@ -2,6 +2,7 @@ import { IconButton } from '../../IconButton/IconButton';
 import './style.scss';
 import type { RowData } from '@tanstack/react-table';
 import clsx from 'clsx';
+import { tableActionColumnSize } from '../consts';
 import { TableCell } from '../TableCell/TableCell';
 import type { DgRow } from '../tableFeatures';
 
@@ -12,14 +13,13 @@ type Props<T extends RowData> = {
 export const TableExpandCell = <T extends RowData>({ row }: Props<T>) => {
   const expanded = row.getIsExpanded();
   const canExpand = row.getCanExpand();
-  const canSelect = row.getCanSelect();
 
   return (
     <TableCell
       className="table-expand-cell"
       noPadding
       empty={!canExpand}
-      style={{ width: `calc(var(--col-${canSelect ? 1 : 0}-size) * 1px)` }}
+      style={{ width: tableActionColumnSize }}
     >
       {canExpand && (
         <IconButton

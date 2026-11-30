@@ -3,6 +3,7 @@ import {
   type CellContext,
   type Column,
   columnFilteringFeature,
+  columnOrderingFeature,
   columnResizingFeature,
   columnSizingFeature,
   columnVisibilityFeature,
@@ -29,9 +30,11 @@ import {
   sortFn_basic,
   sortFn_datetime,
   sortFn_text,
+  type TableState,
   tableFeatures,
 } from '@tanstack/react-table';
 import dayjs from 'dayjs';
+import { omit } from 'lodash-es';
 
 const dateIsoSortFn = constructSortFn({
   sort: (first: string, second: string) =>
@@ -47,6 +50,7 @@ export const defguardTableFeatures = tableFeatures({
   columnSizingFeature,
   columnResizingFeature,
   columnVisibilityFeature,
+  columnOrderingFeature,
   sortedRowModel: createSortedRowModel(),
   filteredRowModel: createFilteredRowModel(),
   sortFns: {
@@ -69,7 +73,24 @@ export const defguardTableFeatures = tableFeatures({
 
 export type DefguardTableFeatures = typeof defguardTableFeatures;
 
-export type DgTable<TData extends RowData> = ReactTable<DefguardTableFeatures, TData>;
+export type DgTableState = TableState<DefguardTableFeatures>;
+
+// sizing slices change on every pointer move while resizing, only TableBody subscribes to them
+export const selectDgStructuralState = (state: DgTableState) =>
+  omit(state, 'columnSizing', 'columnResizing');
+
+export type DgStructuralState = ReturnType<typeof selectDgStructuralState>;
+
+export const selectDgColumnSizingState = (state: DgTableState) => ({
+  columnSizing: state.columnSizing,
+  columnResizing: state.columnResizing,
+});
+
+export type DgTable<TData extends RowData, TSelected = DgStructuralState> = ReactTable<
+  DefguardTableFeatures,
+  TData,
+  TSelected
+>;
 export type DgRow<TData extends RowData> = Row<DefguardTableFeatures, TData>;
 export type DgColumn<TData extends RowData, TValue = unknown> = Column<
   DefguardTableFeatures,

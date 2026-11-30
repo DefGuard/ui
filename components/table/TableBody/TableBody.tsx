@@ -1,11 +1,9 @@
+import './style.scss';
 import { flexRender, type RowData } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import Skeleton from 'react-loading-skeleton';
-import './style.scss';
 import clsx from 'clsx';
-import { range } from 'lodash-es';
 import {
-  Fragment,
+  type CSSProperties,
   type HTMLProps,
   type ReactNode,
   type RefObject,
@@ -17,17 +15,28 @@ import {
   useState,
 } from 'react';
 import { useInView } from 'react-intersection-observer';
+import Skeleton from 'react-loading-skeleton';
 import { isPresent } from '../../../utils/isPresent';
 import { tableActionColumnSize } from '../consts';
 import { TableCell } from '../TableCell/TableCell';
-import { TableCellContext } from '../TableCell/TableCellContext';
+import { TableColumnIdContext } from '../TableCell/TableColumnIdContext';
+import {
+  TableColumnsContext,
+  type TableColumnsContextValue,
+} from '../TableColumnsContext/TableColumnsContext';
 import { TableExpandCell } from '../TableExpandCell/TableExpandCell';
 import { TableExpandedRowHeader } from '../TableExpandedRowHeader/TableExpandedRowHeader';
 import { TableHeader } from '../TableHeader/TableHeader';
 import { TableHeaderCell } from '../TableHeaderCell/TableHeaderCell';
 import { TableRowContainer } from '../TableRowContainer/TableRowContainer';
 import { TableSelectionCell } from '../TableSelectionCell/TableSelectionCell';
-import type { DgColumn, DgRow, DgTable } from '../tableFeatures';
+import {
+  type DgColumn,
+  type DgRow,
+  type DgTable,
+  selectDgColumnSizingState,
+} from '../tableFeatures';
+import type { TableExpandedRowHeaders } from '../types';
 
 const tableHeaderHeight = 36;
 const tableRowHeight = 48;
@@ -36,6 +45,19 @@ const minimalTableHeight = tableHeaderHeight + tableRowHeight * 8;
 
 const getFlexColumnBaseSize = <TData extends RowData>({ columnDef }: DgColumn<TData>) =>
   Math.max(columnDef.size ?? 150, columnDef.minSize ?? 20);
+
+const getColumnSizeVars = <TData extends RowData>(
+  table: DgTable<TData, unknown>,
+  actionColumnsWidth: number,
+): CSSProperties => {
+  const vars: Record<string, number> = {
+    '--table-width': table.getTotalSize() + actionColumnsWidth,
+  };
+  for (const header of table.getFlatHeaders()) {
+    vars[`--col-${header.column.id}-size`] = header.column.getSize();
+  }
+  return vars;
+};
 
 const getScrollContainer = (element: HTMLElement): HTMLElement => {
   let current = element.parentElement;
@@ -118,10 +140,10 @@ const useTableHeight = (tableRef: RefObject<HTMLDivElement | null>, enabled: boo
 };
 
 type Props<TData extends RowData> = {
-  table: DgTable<TData>;
+  table: DgTable<TData, unknown>;
   hasNextPage?: boolean;
   loadingNextPage?: boolean;
-  expandedHeaders?: string[];
+  expandedHeaders?: TableExpandedRowHeaders;
   renderExpandedRow?: (row: DgRow<TData>, isLast?: boolean) => ReactNode;
   onNextPage?: () => void;
   maxVisibleRows?: number;
@@ -156,55 +178,19 @@ export const TableBody = <T extends RowData>({
   // v9 table.options holds only user options, so apply the library defaults here
   const hasExpandColumn = table.options.enableExpanding ?? false;
   const hasSelectColumn = Boolean(table.options.enableRowSelection ?? true);
+  const actionColumnsWidth =
+    (hasExpandColumn ? tableActionColumnSize : 0) +
+    (hasSelectColumn ? tableActionColumnSize : 0);
 
-  const flatColumnsCount = table.getAllFlatColumns().length;
-  const gridColsDef = useMemo(() => {
-    let gridColsLength = flatColumnsCount;
-    if (hasExpandColumn) gridColsLength++;
-    if (hasSelectColumn) gridColsLength++;
-    return range(gridColsLength)
-      .map((index) => `var(--grid-column-${index})`)
-      .join(' ');
-  }, [flatColumnsCount, hasExpandColumn, hasSelectColumn]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: needs to recalculate on sizing changes
-  const columnSizeVars = useMemo(() => {
-    const headers = table.getFlatHeaders();
-    const colSizes: { [key: string]: number } = {};
-    let iterIndex = 0;
-    if (hasExpandColumn) {
-      colSizes['--col-0-size'] = tableActionColumnSize;
-      iterIndex += 1;
-    }
-    if (hasSelectColumn) {
-      colSizes[`--col-${iterIndex}-size`] = tableActionColumnSize;
-      iterIndex += 1;
-    }
-    for (const header of headers) {
-      colSizes[`--col-${iterIndex}-size`] = header.column.getSize();
-      colSizes[`--col-${header.column.id}-size`] = header.column.getSize();
-      iterIndex += 1;
-    }
-    return colSizes;
-  }, [
-    hasExpandColumn,
-    hasSelectColumn,
-    table.state.columnResizing,
-    table.state.columnSizing,
-    table.getFlatHeaders,
-  ]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: needs to be like this
-  const tableWidth = useMemo(() => {
-    let tableSize = table.getTotalSize();
-    if (hasExpandColumn) {
-      tableSize += tableActionColumnSize;
-    }
-    if (hasSelectColumn) {
-      tableSize += tableActionColumnSize;
-    }
-    return Math.max(tableSize);
-  }, [hasExpandColumn, hasSelectColumn, table.getTotalSize()]);
+  const visibleLeafColumns = table.getVisibleLeafColumns();
+  const columnsContext = useMemo(
+    (): TableColumnsContextValue => ({
+      visibleColumnIds: visibleLeafColumns.map((column) => column.id),
+      hasSelectColumn,
+      hasExpandColumn,
+    }),
+    [visibleLeafColumns, hasSelectColumn, hasExpandColumn],
+  );
 
   const virtualizedPaddingBottom = useMemo(() => {
     if (isPresent(maxVisibleRows)) return tableHeaderHeight;
@@ -228,7 +214,6 @@ export const TableBody = <T extends RowData>({
     getScrollElement: () => scrollParentRef.current,
     getItemKey: (index) => rows[index]?.id ?? index,
     overscan: 8,
-    // paddingStart: tableHeaderHeight,
     paddingEnd: virtualizedPaddingBottom,
   });
 
@@ -240,10 +225,6 @@ export const TableBody = <T extends RowData>({
     const flexColumns = columns.filter((column) => column.columnDef.meta?.flex);
 
     if (!flexColumns.length) return;
-
-    const actionColumnsWidth =
-      (hasExpandColumn ? tableActionColumnSize : 0) +
-      (hasSelectColumn ? tableActionColumnSize : 0);
 
     let fixedColumnsWidth = 0;
     let flexBaseWidth = 0;
@@ -296,110 +277,101 @@ export const TableBody = <T extends RowData>({
     };
   }, []);
 
-  return (
-    <div
-      className={clsx('table', className)}
-      style={{
-        ...columnSizeVars,
-      }}
-      {...props}
-    >
-      <div
-        className="table-scroll"
-        ref={scrollParentRef}
-        style={{
-          maxHeight: scrollMaxHeight,
-          overflowY: 'auto',
-          overflowX: 'auto',
-        }}
-      >
+  const rowsEndOffset = rowVirtualizer.getTotalSize() - virtualizedPaddingBottom;
+
+  // built here and reused by reference, so sizing updates below skip every row
+  const bodyRows = (
+    <>
+      {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+        const row = rows[virtualRow.index];
+        const isExpanded = row.getIsExpanded() && row.getCanExpand();
+        const canSelect = row.getCanSelect();
+        const isLast = virtualRow.index === rows.length - 1 && !hasNextPage;
+        return (
+          <div
+            ref={(node) => rowVirtualizer.measureElement(node)}
+            data-index={virtualRow.index}
+            className={clsx('virtual-row', {
+              expanded: isExpanded && !isLast,
+            })}
+            key={row.id}
+            style={{ transform: `translateY(${virtualRow.start}px)` }}
+          >
+            <TableRowContainer last={isLast && !isExpanded}>
+              {canSelect && (
+                <TableSelectionCell
+                  selected={row.getIsSelected()}
+                  onClick={() => {
+                    row.toggleSelected();
+                  }}
+                />
+              )}
+              {hasExpandColumn && <TableExpandCell row={row} />}
+              {row.getVisibleCells().map((cell) => (
+                <TableColumnIdContext key={cell.id} value={cell.column.id}>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </TableColumnIdContext>
+              ))}
+            </TableRowContainer>
+            {isExpanded && isPresent(expandedHeaders) && (
+              <TableExpandedRowHeader headers={expandedHeaders} />
+            )}
+            {isExpanded && isPresent(renderExpandedRow) && renderExpandedRow(row, isLast)}
+          </div>
+        );
+      })}
+      {hasNextPage && isPresent(onNextPage) && (
         <div
-          className="table-virtual-body"
+          className="load-more-row"
+          ref={loadMoreRowRef}
           style={{
-            height: `${rowVirtualizer.getTotalSize()}px`,
-            position: 'relative',
-            minWidth: tableWidth,
+            transform: `translateY(${rowsEndOffset}px)`,
           }}
         >
-          <TableHeader>
-            {hasSelectColumn && (
-              <TableSelectionCell
-                selected={table.getIsAllRowsSelected()}
-                onClick={() => {
-                  table.toggleAllRowsSelected();
-                }}
-              />
-            )}
-            {hasExpandColumn && <TableCell empty />}
-            {table.getHeaderGroups()[0].headers.map((header) => {
-              return <TableHeaderCell header={header} key={header.id} />;
-            })}
-          </TableHeader>
-          {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-            const row = rows[virtualRow.index];
-            const isExpanded = row.getIsExpanded() && row.getCanExpand();
-            const canSelect = row.getCanSelect();
-            const isLast = virtualRow.index === rows.length - 1 && !hasNextPage;
-            return (
+          <Skeleton />
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <TableColumnsContext value={columnsContext}>
+      <table.Subscribe selector={selectDgColumnSizingState}>
+        {() => (
+          <div
+            className={clsx('table', className)}
+            style={getColumnSizeVars(table, actionColumnsWidth)}
+            {...props}
+          >
+            <div
+              className="table-scroll"
+              ref={scrollParentRef}
+              style={{ maxHeight: scrollMaxHeight }}
+            >
               <div
-                ref={(node) => rowVirtualizer.measureElement(node)}
-                data-index={virtualRow.index}
-                className={clsx('virtual-row', {
-                  expanded: isExpanded && !isLast,
-                })}
-                key={row.id}
-                style={{
-                  position: 'absolute',
-                  transform: `translateY(${virtualRow.start}px)`,
-                  minWidth: tableWidth,
-                  width: '100%',
-                }}
+                className="table-virtual-body"
+                style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
               >
-                <TableRowContainer
-                  className={clsx({
-                    last: isLast && !isExpanded,
-                  })}
-                >
-                  {canSelect && (
+                <TableHeader>
+                  {hasSelectColumn && (
                     <TableSelectionCell
-                      selected={row.getIsSelected()}
+                      selected={table.getIsAllRowsSelected()}
                       onClick={() => {
-                        row.toggleSelected();
+                        table.toggleAllRowsSelected();
                       }}
                     />
                   )}
-                  {hasExpandColumn && <TableExpandCell row={row} />}
-                  {row.getAllCells().map((cell) => (
-                    <Fragment key={cell.id}>
-                      <TableCellContext value={cell}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCellContext>
-                    </Fragment>
+                  {hasExpandColumn && <TableCell empty />}
+                  {table.getHeaderGroups()[0].headers.map((header) => (
+                    <TableHeaderCell header={header} key={header.id} />
                   ))}
-                </TableRowContainer>
-                {isExpanded && isPresent(expandedHeaders) && (
-                  <TableExpandedRowHeader
-                    canExpand={hasExpandColumn}
-                    canSelect={hasSelectColumn}
-                    headersData={expandedHeaders}
-                    style={{
-                      gridTemplateColumns: gridColsDef,
-                    }}
-                  />
-                )}
-                {isExpanded &&
-                  isPresent(renderExpandedRow) &&
-                  renderExpandedRow(row, isLast)}
+                </TableHeader>
+                {bodyRows}
               </div>
-            );
-          })}
-          {hasNextPage && isPresent(onNextPage) && (
-            <div className="load-more-row" ref={loadMoreRowRef}>
-              <Skeleton />
             </div>
-          )}
-        </div>
-      </div>
-    </div>
+          </div>
+        )}
+      </table.Subscribe>
+    </TableColumnsContext>
   );
 };

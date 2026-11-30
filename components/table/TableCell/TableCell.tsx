@@ -3,7 +3,7 @@ import clsx from 'clsx';
 import { type CSSProperties, useContext, useMemo } from 'react';
 import { isPresent } from '../../../utils/isPresent';
 import { tableActionColumnSize } from '../consts';
-import { TableCellContext } from './TableCellContext';
+import { TableColumnIdContext } from './TableColumnIdContext';
 import type { TableCellProps } from './types';
 
 export const TableCell = ({
@@ -19,12 +19,12 @@ export const TableCell = ({
   style: outsideStyle,
   ...props
 }: TableCellProps) => {
-  const cell = useContext(TableCellContext);
+  const contextColumnId = useContext(TableColumnIdContext);
 
   const style = useMemo((): CSSProperties => {
     const res: CSSProperties = {};
     if (outsideStyle?.width) return res;
-    const id = columnId ?? cell?.column.id;
+    const id = columnId ?? contextColumnId;
     const hasId = isPresent(id);
     if (flex) {
       return res;
@@ -37,7 +37,7 @@ export const TableCell = ({
       res.width = `calc(var(--col-${id}-size) * 1px)`;
     }
     return res;
-  }, [columnId, empty, flex, outsideStyle?.width, cell]);
+  }, [columnId, empty, flex, outsideStyle?.width, contextColumnId]);
 
   return (
     <div
