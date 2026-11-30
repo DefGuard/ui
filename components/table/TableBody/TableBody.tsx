@@ -68,8 +68,8 @@ const getBottomInsets = (element: HTMLElement, container: HTMLElement) => {
 const measureAvailableHeight = (element: HTMLElement, container: HTMLElement) => {
   const containerRect = container.getBoundingClientRect();
   const elementRect = element.getBoundingClientRect();
-  // clientHeight is rounded to an integer, rect height is not; take the smaller one so
-  // fractional layouts (display scaling) never overflow the container by a subpixel.
+  // clientHeight is rounded but rect height is not, the smaller one avoids subpixel
+  // overflow under display scaling
   const viewportHeight = Math.min(
     container.clientHeight,
     containerRect.height - container.clientTop,
@@ -99,7 +99,7 @@ const useTableHeight = (tableRef: RefObject<HTMLDivElement | null>, enabled: boo
 
     update();
 
-    // Ancestors resize when content above the table changes, the container when the window does.
+    // ancestors resize with content above the table, the container with the window
     const observer = new ResizeObserver(scheduleUpdate);
     let current = element.parentElement;
     while (current && current !== container) {
@@ -157,12 +157,15 @@ export const TableBody = <T extends RowData>({
   const hasExpandColumn = table.options.enableExpanding ?? false;
   const hasSelectColumn = Boolean(table.options.enableRowSelection ?? true);
 
-  let gridColsLength = table.getAllFlatColumns().length;
-  if (hasExpandColumn) gridColsLength++;
-  if (hasSelectColumn) gridColsLength++;
-  const gridColsDef = range(gridColsLength)
-    .map((index) => `var(--grid-column-${index})`)
-    .join(' ');
+  const flatColumnsCount = table.getAllFlatColumns().length;
+  const gridColsDef = useMemo(() => {
+    let gridColsLength = flatColumnsCount;
+    if (hasExpandColumn) gridColsLength++;
+    if (hasSelectColumn) gridColsLength++;
+    return range(gridColsLength)
+      .map((index) => `var(--grid-column-${index})`)
+      .join(' ');
+  }, [flatColumnsCount, hasExpandColumn, hasSelectColumn]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: needs to recalculate on sizing changes
   const columnSizeVars = useMemo(() => {

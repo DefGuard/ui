@@ -1,17 +1,8 @@
-import { measureNaturalWidth, prepareWithSegments } from '@chenglou/pretext';
 import { isPresent } from '../../../utils/isPresent';
 import { tableHeaderBorderAllowance, tableHeaderIconSize } from '../consts';
 import type { TableHeaderMetrics, TextWidthMeasurer } from '../types';
 import type { HeaderCellCapabilities } from './getHeaderCellCapabilities';
-
-export const measureTextWidth: TextWidthMeasurer = (text, font) => {
-  try {
-    return measureNaturalWidth(prepareWithSegments(text, font));
-  } catch {
-    // pretext throws without a 2d canvas context, as in jsdom
-    return undefined;
-  }
-};
+import { measureTextWidth } from './measureTextWidth';
 
 export const measureHeaderMinSize = (
   title: string,
