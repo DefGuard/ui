@@ -46,4 +46,34 @@
       inset 1px 0 0 var(--border-disabled),
       inset -1px 0 0 var(--border-disabled);
   }
+
+  // the row's bottom border runs straight under the cell's rounded corner, so like the
+  // header the pseudo elements repaint an opaque corner and draw the cell's own borders
+  .table-row-container.last .table-cell.edit-cell {
+    overflow: visible;
+    box-shadow: none;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 -1px;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    &::before {
+      background-color: var(--bg-default);
+    }
+
+    &::after {
+      box-sizing: border-box;
+      background-color: var(--bg-color);
+      border: var(--border-1) solid var(--border-disabled);
+      border-top: 0;
+      border-bottom-right-radius: var(--radius-md);
+
+      @include animate(background-color);
+    }
+  }
 }

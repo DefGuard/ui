@@ -44,6 +44,9 @@ const tableRowHeight = 48;
 
 const minimalTableHeight = tableHeaderHeight + tableRowHeight * 8;
 
+// room to scroll the last row clear of floating page elements, e.g. a corner widget
+const scrollEndClearance = 67;
+
 const getColumnBaseSize = <TData extends RowData>({ columnDef }: DgColumn<TData>) =>
   Math.max(columnDef.size ?? 150, columnDef.minSize ?? 20);
 
@@ -240,14 +243,9 @@ export const TableBody = <T extends RowData>({
     [visibleLeafColumns, hasSelectColumn, hasExpandColumn],
   );
 
-  const virtualizedPaddingBottom = useMemo(() => {
-    if (isPresent(maxVisibleRows)) return tableHeaderHeight;
-    let result: number = 55 + tableRowHeight;
-    if (hasNextPage) {
-      result += tableRowHeight;
-    }
-    return result;
-  }, [hasNextPage, maxVisibleRows]);
+  // the sticky header stays in flow above the absolutely positioned rows
+  const virtualizedPaddingBottom =
+    tableHeaderHeight + (hasNextPage && !isPresent(maxVisibleRows) ? tableRowHeight : 0);
 
   const scrollMaxHeight = useMemo(() => {
     if (isPresent(maxVisibleRows)) {
@@ -350,7 +348,16 @@ export const TableBody = <T extends RowData>({
     if (scrollParent) applyFlexSizing(scrollParent);
   }, [visibleColumnsKey]);
 
-  const rowsEndOffset = rowVirtualizer.getTotalSize() - virtualizedPaddingBottom;
+  const contentHeight = rowVirtualizer.getTotalSize();
+  const rowsEndOffset = contentHeight - virtualizedPaddingBottom;
+  // only a vertically scrolling table can push its last row under floating page elements,
+  // a table that fits ends right after its last row
+  const endClearance =
+    !isPresent(maxVisibleRows) &&
+    isPresent(scrollMaxHeight) &&
+    contentHeight > scrollMaxHeight
+      ? scrollEndClearance
+      : 0;
 
   // built here and reused by reference, so sizing updates below skip every row
   const bodyRows = (
@@ -423,7 +430,7 @@ export const TableBody = <T extends RowData>({
             >
               <div
                 className="table-virtual-body"
-                style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
+                style={{ height: `${contentHeight + endClearance}px` }}
               >
                 <TableHeader>
                   {hasSelectColumn && (
