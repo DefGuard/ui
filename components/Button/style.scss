@@ -153,6 +153,24 @@
     }
   }
 
+  &.variant-empty {
+    --text-color: var(--fg-action);
+    --loader-track: var(--c-blue-200);
+    --loader-part: var(--c-blue-500);
+
+    height: auto;
+    min-height: 0;
+    padding: 0;
+
+    &:hover {
+      --text-color: var(--fg-action-emphasis);
+    }
+
+    &.disabled {
+      --text-color: var(--fg-action-muted);
+    }
+  }
+
   // since box-shadow adds on top of element it's needed to be set with loader overlay
   &:not(.disabled).loading {
     --border-color: var(--loader-bg);

@@ -4,7 +4,7 @@ import type { IconKindValue } from '../Icon/icon-types';
 
 type DefaultButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
 
-type ButtonVariant = 'primary' | 'secondary' | 'critical' | 'outlined';
+type ButtonVariant = 'primary' | 'secondary' | 'critical' | 'outlined' | 'empty';
 
 type ButtonSize = 'primary' | 'big';
 
