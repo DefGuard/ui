@@ -147,6 +147,7 @@ export const IconKind = {
   Cancel: 'cancel',
   SoftwareKey: 'software-key',
   DeviceAttestation: 'device-attestation',
+  TableSettings: 'table-settings',
 } as const;
 
 export type IconKindValue = (typeof IconKind)[keyof typeof IconKind];

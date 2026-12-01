@@ -125,6 +125,7 @@ import { IconStatusSimple } from './icons/IconStatusSimple';
 import { IconSupport } from './icons/IconSupport';
 import { IconSync } from './icons/IconSync';
 import { IconSystemTheme } from './icons/IconSystemTheme';
+import { IconTableSettings } from './icons/IconTableSettings';
 import { IconToken } from './icons/IconToken';
 import { IconTransactions } from './icons/IconTransactions';
 import { IconTutorial } from './icons/IconTutorial';
@@ -481,6 +482,8 @@ export const Icon = <T extends IconKindValue>({
         return IconSoftwareKey;
       case 'device-attestation':
         return IconDeviceAttestation;
+      case 'table-settings':
+        return IconTableSettings;
     }
   }, [iconKind]);
 

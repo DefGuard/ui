@@ -1,7 +1,10 @@
 .icon-button {
   --icon-color: var(--fg-muted);
+  --bg-color: transparent;
+  --border-color: transparent;
 
-  background-color: transparent;
+  background-color: var(--bg-color);
+  border: var(--border-1) solid var(--border-color);
   border-radius: var(--button-border-radius-sm);
   height: var(--button-size-primary);
   width: var(--button-size-primary);
@@ -10,22 +13,46 @@
   align-items: center;
   justify-content: center;
 
-  @include animate(background-color);
+  @include animate(background-color, border-color);
 
   &:not(.disabled) {
     cursor: pointer;
-
-    &:hover,
-    &.active {
-      --icon-color: var(--fg-neutral);
-
-      background-color: var(--bg-emphasis);
-    }
   }
 
   &.disabled {
     cursor: not-allowed;
-    --icon-color: var(--fg-disabled);
+  }
+
+  &.variant-standard {
+    &:not(.disabled) {
+      &:hover,
+      &.active {
+        --icon-color: var(--fg-neutral);
+        --bg-color: var(--bg-emphasis);
+      }
+    }
+
+    &.disabled {
+      --icon-color: var(--fg-disabled);
+    }
+  }
+
+  &.variant-outlined {
+    --icon-color: var(--fg-action);
+    --bg-color: var(--bg-default);
+    --border-color: var(--border-action);
+
+    &:not(.disabled) {
+      &:hover,
+      &.active {
+        --bg-color: var(--bg-action-muted);
+      }
+    }
+
+    &.disabled {
+      --icon-color: var(--fg-action-muted);
+      --border-color: var(--border-action-disabled);
+    }
   }
 
   & > .icon svg path {

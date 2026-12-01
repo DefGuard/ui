@@ -5,6 +5,7 @@ import type { IconButtonProps } from './types';
 
 export const IconButton = ({
   icon,
+  variant = 'standard',
   ref,
   iconRotation,
   className,
@@ -16,7 +17,8 @@ export const IconButton = ({
     <div
       ref={ref}
       data-testid={testId}
-      className={clsx('icon-button', className, {
+      data-variant={variant}
+      className={clsx('icon-button', `variant-${variant}`, className, {
         disabled,
       })}
       onClick={(e) => {
