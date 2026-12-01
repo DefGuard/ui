@@ -37,14 +37,27 @@ import {
   selectDgColumnSizingState,
 } from '../tableFeatures';
 import type { TableExpandedRowHeaders } from '../types';
+import { resolveFlexColumnIds } from '../utils/resolveFlexColumnIds';
 
 const tableHeaderHeight = 36;
 const tableRowHeight = 48;
 
 const minimalTableHeight = tableHeaderHeight + tableRowHeight * 8;
 
-const getFlexColumnBaseSize = <TData extends RowData>({ columnDef }: DgColumn<TData>) =>
+const getColumnBaseSize = <TData extends RowData>({ columnDef }: DgColumn<TData>) =>
   Math.max(columnDef.size ?? 150, columnDef.minSize ?? 20);
+
+const getFlexColumnIds = <TData extends RowData>(table: DgTable<TData, unknown>) =>
+  new Set(
+    resolveFlexColumnIds(
+      table.getAllLeafColumns().map((column) => ({
+        id: column.id,
+        visible: column.getIsVisible(),
+        flex: column.columnDef.meta?.flex ?? false,
+        locked: column.columnDef.meta?.lockPosition === 'end',
+      })),
+    ),
+  );
 
 const getColumnSizeVars = <TData extends RowData>(
   table: DgTable<TData, unknown>,
@@ -252,20 +265,31 @@ export const TableBody = <T extends RowData>({
     paddingEnd: virtualizedPaddingBottom,
   });
 
+  const flexColumnIdsRef = useRef<Set<string>>(new Set());
+
   const applyFlexSizing = useEffectEvent((scrollParent: HTMLDivElement) => {
     const width = scrollParent.clientWidth;
     if (!width) return;
 
     const columns = table.getVisibleLeafColumns();
-    const flexColumns = columns.filter((column) => column.columnDef.meta?.flex);
+    const flexColumnIds = getFlexColumnIds(table);
+    const flexColumns = columns.filter((column) => flexColumnIds.has(column.id));
+    // a column that inherited flex from a hidden one keeps its stretched size in the
+    // sizing state, so it goes back to its default once the flex moves elsewhere
+    const releasedIds = [...flexColumnIdsRef.current].filter(
+      (id) => !flexColumnIds.has(id),
+    );
+    flexColumnIdsRef.current = flexColumnIds;
 
-    if (!flexColumns.length) return;
+    if (!flexColumns.length && !releasedIds.length) return;
 
     let fixedColumnsWidth = 0;
     let flexBaseWidth = 0;
     for (const column of columns) {
-      if (column.columnDef.meta?.flex) {
-        flexBaseWidth += getFlexColumnBaseSize(column);
+      if (flexColumnIds.has(column.id)) {
+        flexBaseWidth += getColumnBaseSize(column);
+      } else if (releasedIds.includes(column.id)) {
+        fixedColumnsWidth += getColumnBaseSize(column);
       } else {
         fixedColumnsWidth += column.getSize();
       }
@@ -281,8 +305,15 @@ export const TableBody = <T extends RowData>({
       const next = { ...prev };
       let changed = false;
 
+      for (const id of releasedIds) {
+        if (id in next) {
+          delete next[id];
+          changed = true;
+        }
+      }
+
       for (const column of flexColumns) {
-        const baseSize = flexBaseWidth ? getFlexColumnBaseSize(column) : 1;
+        const baseSize = flexBaseWidth ? getColumnBaseSize(column) : 1;
         const nextSize = Math.round((baseSize / totalFlexBase) * availableFlexWidth);
         const minSize = column.columnDef.minSize ?? 20;
         const maxSize = column.columnDef.maxSize;
@@ -306,11 +337,18 @@ export const TableBody = <T extends RowData>({
     if (!scrollParent) return;
     const observer = new ResizeObserver(() => applyFlexSizing(scrollParent));
     observer.observe(scrollParent);
-    applyFlexSizing(scrollParent);
     return () => {
       observer.disconnect();
     };
   }, []);
+
+  const visibleColumnsKey = columnsContext.visibleColumnIds.join(',');
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refits when columns are hidden, shown or reordered
+  useLayoutEffect(() => {
+    const scrollParent = scrollParentRef.current;
+    if (scrollParent) applyFlexSizing(scrollParent);
+  }, [visibleColumnsKey]);
 
   const rowsEndOffset = rowVirtualizer.getTotalSize() - virtualizedPaddingBottom;
 
