@@ -1,11 +1,29 @@
 import './style.scss';
 import { measureNaturalWidth, prepareWithSegments } from '@chenglou/pretext';
+import {
+  autoUpdate,
+  FloatingPortal,
+  flip,
+  size as floatingSize,
+  offset,
+  shift,
+  useClick,
+  useDismiss,
+  useFloating,
+  useInteractions,
+  useListNavigation,
+  useMergeRefs,
+  useRole,
+} from '@floating-ui/react';
 import clsx from 'clsx';
 import {
   type ChangeEvent,
-  type ClipboardEvent,
-  type FocusEvent,
+  type HTMLProps,
   type KeyboardEvent,
+  type MouseEvent,
+  type Ref,
+  type RefObject,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -15,170 +33,324 @@ import { Chip } from '../Chip/Chip';
 import { FieldBox } from '../FieldBox/FieldBox';
 import { FieldError } from '../FieldError/FieldError';
 import { FieldLabel } from '../FieldLabel/FieldLabel';
-import type { MultiSelectProps } from './types';
+import type { SelectOption } from '../Select/types';
+import type { MultiSelectProps, MultiSelectValue } from './types';
 
-const splitChips = (text: string) =>
-  text
-    .split(',')
-    .map((chip) => chip.trim())
-    .filter((chip) => chip.length > 0);
-
-export const MultiSelect = ({
+export const MultiSelect = <T extends MultiSelectValue>({
+  options,
   value,
   onChange,
   onBlur,
-  error,
   label,
-  required,
   helper,
+  error,
+  placeholder,
+  noResultsText,
+  visibleOptions,
   testId,
-  validateValue,
-  onInputChange,
-}: MultiSelectProps) => {
-  const [inputValue, setInputValue] = useState('');
-  const [cursor, setCursor] = useState<number | null>(null);
+  required = false,
+  disabled = false,
+}: MultiSelectProps<T>) => {
+  const labelId = useId();
+  const [isOpen, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<Array<HTMLElement | null>>([]);
 
-  const cursorPosition = Math.min(cursor ?? value.length, value.length);
-  const isInputEmpty = inputValue.length === 0;
+  const selectedValues = useMemo(() => new Set(value), [value]);
 
-  const inputWidth = useMemo(() => {
+  const selectedOptions = useMemo(() => {
+    const byValue = new Map(options.map((option) => [option.value, option]));
+    return value.map((v) => byValue.get(v)).filter(isPresent);
+  }, [options, value]);
+
+  const filteredOptions = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return options.filter(
+      (option) =>
+        !selectedValues.has(option.value) && option.label.toLowerCase().includes(query),
+    );
+  }, [options, search, selectedValues]);
+
+  const searchWidth = useMemo(() => {
     if (!inputRef.current) return 2;
     const { fontWeight, fontSize, fontFamily } = getComputedStyle(inputRef.current);
     const font = `${fontWeight} ${fontSize} ${fontFamily}`;
-    const textWidth = measureNaturalWidth(prepareWithSegments(inputValue, font));
+    const textWidth = measureNaturalWidth(prepareWithSegments(search, font));
     return Math.ceil(Math.max(textWidth + 4, 2));
-  }, [inputValue]);
+  }, [search]);
 
-  const commitChips = (chips: string[]) => {
-    onChange([
-      ...value.slice(0, cursorPosition),
-      ...chips,
-      ...value.slice(cursorPosition),
-    ]);
-    setCursor(cursorPosition + chips.length);
-    setInputValue('');
-  };
-
-  const addChip = () => {
-    const chips = splitChips(inputValue);
-    if (!chips.length) return;
-
-    if (isPresent(validateValue) && !validateValue(chips)) return;
-
-    commitChips(chips);
-  };
-
-  const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
-    const input = event.currentTarget;
-    const selectionStart = input.selectionStart ?? inputValue.length;
-    const selectionEnd = input.selectionEnd ?? inputValue.length;
-    const text =
-      inputValue.slice(0, selectionStart) +
-      event.clipboardData.getData('text') +
-      inputValue.slice(selectionEnd);
-    const chips = splitChips(text);
-    if (chips.length < 2) return;
-
-    event.preventDefault();
-    if (isPresent(validateValue) && !validateValue(chips)) {
-      setInputValue(text);
-      onInputChange?.(text);
-      return;
+  const floatingVars = useMemo(() => {
+    const res: Record<string, number> = {};
+    if (isPresent(visibleOptions)) {
+      res['--visible-options'] = visibleOptions;
     }
+    return res;
+  }, [visibleOptions]);
 
-    commitChips(chips);
-  };
-
-  const removeChip = (index: number) => {
-    onChange(value.filter((_, chipIndex) => chipIndex !== index));
-    if (index < cursorPosition) {
-      setCursor(cursorPosition - 1);
+  const handleOpenChange = (open: boolean) => {
+    setOpen(open);
+    if (!open) {
+      setSearch('');
+      setActiveIndex(null);
     }
   };
 
-  const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setInputValue(event.target.value);
-    onInputChange?.(event.target.value);
+  const { refs, context, floatingStyles } = useFloating({
+    open: isOpen,
+    onOpenChange: handleOpenChange,
+    placement: 'bottom-start',
+    middleware: [
+      offset(4),
+      flip(),
+      shift(),
+      floatingSize({
+        apply({ rects, elements, availableHeight }) {
+          elements.floating.style.minWidth = `${rects.reference.width}px`;
+          elements.floating.style.setProperty(
+            '--available-height',
+            `${availableHeight - 10}px`,
+          );
+        },
+      }),
+    ],
+    whileElementsMounted: autoUpdate,
+  });
+
+  const mergedBoxRef = useMergeRefs([boxRef, refs.setPositionReference]);
+  const mergedInputRef = useMergeRefs([inputRef, refs.setReference]);
+
+  const click = useClick(context, {
+    toggle: false,
+    enabled: !disabled,
+  });
+
+  const dismiss = useDismiss(context, {
+    ancestorScroll: true,
+    escapeKey: true,
+    outsidePress: (event) =>
+      !(event.target instanceof Node && boxRef.current?.contains(event.target)),
+  });
+
+  const role = useRole(context, { role: 'combobox' });
+
+  const listNavigation = useListNavigation(context, {
+    listRef,
+    activeIndex,
+    onNavigate: setActiveIndex,
+    virtual: true,
+    loop: true,
+    enabled: !disabled,
+  });
+
+  const { getReferenceProps, getFloatingProps, getItemProps } = useInteractions([
+    click,
+    dismiss,
+    role,
+    listNavigation,
+  ]);
+
+  const selectOption = (option: SelectOption<T>) => {
+    onChange([...value, option.value]);
+    setSearch('');
+    setActiveIndex(null);
   };
 
-  const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const removeValue = (removed: T) => {
+    onChange(value.filter((v) => v !== removed));
+  };
+
+  const openAndFocus = () => {
+    if (disabled) return;
+    inputRef.current?.focus();
+    handleOpenChange(true);
+  };
+
+  const handleSearchChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setSearch(event.target.value);
+    setActiveIndex(null);
+    if (!isOpen) handleOpenChange(true);
+  };
+
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     switch (event.key) {
-      case ' ':
-      case 'Enter':
+      case 'Enter': {
         event.preventDefault();
-        addChip();
-        break;
-      case 'Backspace':
-        if (isInputEmpty && cursorPosition > 0) {
-          removeChip(cursorPosition - 1);
+        const activeOption = isPresent(activeIndex)
+          ? filteredOptions[activeIndex]
+          : undefined;
+        if (isOpen && isPresent(activeOption)) {
+          selectOption(activeOption);
         }
         break;
-      case 'ArrowLeft':
-        if (isInputEmpty && cursorPosition > 0) {
-          setCursor(cursorPosition - 1);
+      }
+      case 'Backspace': {
+        const lastOption = selectedOptions.at(-1);
+        if (search.length === 0 && isPresent(lastOption)) {
+          removeValue(lastOption.value);
         }
         break;
-      case 'ArrowRight':
-        if (isInputEmpty && cursorPosition < value.length) {
-          setCursor(cursorPosition + 1);
-        }
-        break;
+      }
     }
   };
 
-  const handleInputBlur = (event: FocusEvent<HTMLInputElement>) => {
-    addChip();
-    setCursor(null);
-    onBlur?.(event);
+  const handleSearchBlur = () => {
+    handleOpenChange(false);
+    onBlur?.();
   };
 
-  const renderChip = (chip: string, index: number) => (
-    <Chip
-      key={index}
-      size="lg"
-      text={chip}
-      onDismiss={() => {
-        removeChip(index);
-      }}
-    />
-  );
+  const keepSearchFocus = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target !== inputRef.current) {
+      event.preventDefault();
+    }
+  };
+
+  const showNoResults = filteredOptions.length === 0 && isPresent(noResultsText);
 
   return (
-    <div className="multi-select">
-      {isPresent(label) && (
-        <FieldLabel text={label} required={required} helper={helper} />
-      )}
-      <FieldBox
-        className={clsx({
-          'has-chips': value.length > 0,
-        })}
-        error={isPresent(error)}
-        onClick={() => {
-          inputRef.current?.focus();
-        }}
-      >
-        <div className="chips-container">
-          {value.slice(0, cursorPosition).map((chip, index) => renderChip(chip, index))}
-          <input
-            data-testid={testId}
-            ref={inputRef}
-            type="text"
-            value={inputValue}
-            style={{
-              width: `${inputWidth}px`,
-            }}
-            onChange={handleInputChange}
-            onKeyDown={handleInputKeyDown}
-            onPaste={handlePaste}
-            onBlur={handleInputBlur}
+    <>
+      <div className="multi-select">
+        {isPresent(label) && (
+          <FieldLabel required={required} id={labelId} text={label} helper={helper} />
+        )}
+        <FieldBox
+          className={clsx({
+            'has-chips': selectedOptions.length > 0,
+          })}
+          boxRef={mergedBoxRef}
+          data-testid={testId}
+          disabled={disabled}
+          error={isPresent(error)}
+          iconRight="arrow-small"
+          forceFocusState={isOpen}
+          onMouseDown={keepSearchFocus}
+          onClick={openAndFocus}
+          onInteractionClick={(event) => {
+            event.stopPropagation();
+            if (isOpen) {
+              handleOpenChange(false);
+            } else {
+              openAndFocus();
+            }
+          }}
+        >
+          <div className="chips-container">
+            {selectedOptions.map((option) => (
+              <Chip
+                key={option.key}
+                text={option.label}
+                onDismiss={
+                  disabled
+                    ? undefined
+                    : (event) => {
+                        event.stopPropagation();
+                        removeValue(option.value);
+                      }
+                }
+              />
+            ))}
+            <input
+              type="text"
+              ref={mergedInputRef}
+              value={search}
+              disabled={disabled}
+              placeholder={selectedOptions.length === 0 ? placeholder : undefined}
+              aria-labelledby={isPresent(label) ? labelId : undefined}
+              style={{
+                minWidth: `${searchWidth}px`,
+              }}
+              {...getReferenceProps({
+                onChange: handleSearchChange,
+                onKeyDown: handleSearchKeyDown,
+                onBlur: handleSearchBlur,
+              })}
+            />
+          </div>
+        </FieldBox>
+        <FieldError error={error} />
+      </div>
+      {isOpen && (filteredOptions.length > 0 || showNoResults) && (
+        <FloatingPortal>
+          <MultiSelectFloating
+            ref={refs.setFloating}
+            boxProps={getFloatingProps({
+              style: {
+                position: 'absolute',
+                ...floatingStyles,
+                ...floatingVars,
+              },
+            })}
+            options={filteredOptions}
+            activeIndex={activeIndex}
+            listRef={listRef}
+            getItemProps={getItemProps}
+            noResultsText={showNoResults ? noResultsText : undefined}
+            onSelect={selectOption}
           />
-          {value
-            .slice(cursorPosition)
-            .map((chip, index) => renderChip(chip, cursorPosition + index))}
+        </FloatingPortal>
+      )}
+    </>
+  );
+};
+
+type FloatingProps<T extends MultiSelectValue> = {
+  ref: Ref<HTMLDivElement>;
+  boxProps: HTMLProps<HTMLDivElement>;
+  options: readonly SelectOption<T>[];
+  activeIndex: number | null;
+  listRef: RefObject<Array<HTMLElement | null>>;
+  getItemProps: ReturnType<typeof useInteractions>['getItemProps'];
+  noResultsText?: string;
+  onSelect: (option: SelectOption<T>) => void;
+};
+
+const MultiSelectFloating = <T extends MultiSelectValue>({
+  ref,
+  boxProps,
+  options,
+  activeIndex,
+  listRef,
+  getItemProps,
+  noResultsText,
+  onSelect,
+}: FloatingProps<T>) => {
+  return (
+    <div {...boxProps} ref={ref} className="multi-select-floating">
+      {options.map((option, index) => {
+        const isActive = index === activeIndex;
+        return (
+          <div
+            key={option.key}
+            className={clsx('option', {
+              active: isActive,
+            })}
+            ref={(element) => {
+              listRef.current[index] = element;
+              return () => {
+                listRef.current[index] = null;
+              };
+            }}
+            {...getItemProps({
+              active: isActive,
+              onMouseDown: (event) => {
+                event.preventDefault();
+              },
+              onClick: () => {
+                onSelect(option);
+              },
+            })}
+          >
+            <span>{option.label}</span>
+          </div>
+        );
+      })}
+      {isPresent(noResultsText) && (
+        <div className="empty">
+          <span>{noResultsText}</span>
         </div>
-      </FieldBox>
-      <FieldError error={error} />
+      )}
     </div>
   );
 };

@@ -1,0 +1,25 @@
+.chip-input .field-box {
+  --chips-padding-block: calc(
+    (var(--input-size-primary) - 2 * var(--border-1) - var(--size-md)) / 2
+  );
+
+  &.has-chips {
+    padding: var(--chips-padding-block) var(--spacing-sm);
+  }
+
+  .chips-container {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--spacing-sm);
+
+    input {
+      background-color: transparent;
+      border: 0;
+      font: var(--t-input-text-primary);
+      color: var(--fg-default);
+      padding: 0;
+      margin: 0;
+    }
+  }
+}

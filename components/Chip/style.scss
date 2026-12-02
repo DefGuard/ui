@@ -68,10 +68,6 @@
 
     &.active {
       --bg: var(--bg-action-muted);
-
-      & > .dismiss-track {
-        --icon-color: var(--fg-neutral);
-      }
     }
 
     &.size-lg.dismiss {

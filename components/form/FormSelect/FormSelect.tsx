@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import { useFieldContext } from '../../../../form';
 import { useFormFieldError } from '../../../hooks/useFormFieldError';
 import { Select } from '../../Select/Select';
-import type { SelectSingleProps, SelectSingleValue } from '../../Select/types';
+import type { SelectProps, SelectValue } from '../../Select/types';
 
 type AllowedValues = number | string;
 
 type Props = Pick<
-  SelectSingleProps<AllowedValues>,
+  SelectProps<AllowedValues>,
   'label' | 'helper' | 'required' | 'options' | 'disabled'
 >;
 
@@ -29,7 +29,7 @@ export const FormSelect = ({ options, label, helper, required, disabled }: Props
       label={label}
       helper={helper}
       disabled={disabled}
-      value={selectedOption as SelectSingleValue<AllowedValues>}
+      value={selectedOption as SelectValue<AllowedValues>}
       onChange={(option) => {
         field.handleChange(option.value);
       }}

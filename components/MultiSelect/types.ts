@@ -1,14 +1,19 @@
-import type { FocusEventHandler } from 'react';
+import type { SelectOption } from '../Select/types';
 
-export interface MultiSelectProps {
-  value: string[];
-  onChange: (value: string[]) => void;
-  onBlur?: FocusEventHandler<HTMLInputElement>;
-  error?: string;
+export type MultiSelectValue = string | number;
+
+export interface MultiSelectProps<T extends MultiSelectValue> {
+  options: readonly SelectOption<T>[];
+  value: T[];
+  onChange: (value: T[]) => void;
+  onBlur?: () => void;
   label?: string;
-  required?: boolean;
   helper?: string;
+  error?: string;
+  placeholder?: string;
+  noResultsText?: string;
+  visibleOptions?: number;
   testId?: string;
-  validateValue?: (values: string[]) => boolean;
-  onInputChange?: (value: string) => void;
+  required?: boolean;
+  disabled?: boolean;
 }
