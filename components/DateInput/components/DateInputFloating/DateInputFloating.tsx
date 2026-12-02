@@ -4,12 +4,14 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { isPresent } from '../../../../utils/isPresent';
 import { Button } from '../../../Button/Button';
+import { Chip } from '../../../Chip/Chip';
 import { Divider } from '../../../Divider/Divider';
 import { Select } from '../../../Select/Select';
-import { dayStartTime, timeFormat } from '../../config';
+import { dateRangePresets, dayStartTime, timeFormat } from '../../config';
 import {
   applyTime,
   monthSelectOptions,
+  presetRange,
   timeSelectOptions,
   timeToOption,
   yearSelectOptions,
@@ -62,6 +64,19 @@ const deriveDraft = (value: DateRange | null): Draft => {
   };
 };
 
+const sameDay = (a: Dayjs | null, b: Dayjs | null): boolean => {
+  if (!isPresent(a) || !isPresent(b)) {
+    return a === b;
+  }
+  return a.isSame(b, 'day');
+};
+
+const sameDraft = (a: Draft, b: Draft): boolean =>
+  sameDay(a.start, b.start) &&
+  sameDay(a.end, b.end) &&
+  a.startTime === b.startTime &&
+  a.endTime === b.endTime;
+
 const deriveMonths = (value: DateRange | null): Months => {
   if (!isPresent(value)) {
     const currentMonth = dayjs().startOf('month');
@@ -87,6 +102,13 @@ export const DateInputFloating = ({
   const monthOptions = useMemo(() => monthSelectOptions(), []);
   const yearOptions = useMemo(() => yearSelectOptions(), []);
   const timeOptions = useMemo(() => timeSelectOptions(), []);
+  const presets = useMemo(() => {
+    const now = dayjs();
+    return dateRangePresets.map((preset) => {
+      const range = presetRange(preset, now);
+      return { key: preset.key, range, draft: deriveDraft(range) };
+    });
+  }, []);
 
   const [draft, setDraft] = useState<Draft>(() => deriveDraft(value));
   const [months, setMonths] = useState<Months>(() => deriveMonths(value));
@@ -138,6 +160,19 @@ export const DateInputFloating = ({
       ref={ref}
       className={clsx('date-input-floating', boxProps?.className)}
     >
+      <div className="presets">
+        {presets.map((preset) => (
+          <Chip
+            key={preset.key}
+            text={labels.presets[preset.key]}
+            active={sameDraft(draft, preset.draft)}
+            onClick={() => {
+              setDraft(preset.draft);
+              setMonths(deriveMonths(preset.range));
+            }}
+          />
+        ))}
+      </div>
       <div className="calendars">
         <div className="calendar-column">
           <MonthCalendar
