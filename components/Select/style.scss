@@ -36,64 +36,9 @@
 }
 
 .select-floating {
-  --visible-options: 8;
-  --options-content-height: calc(
-    var(--visible-options) * (var(--menu-height) + var(--spacing-xs)) - var(--spacing-xs)
-  );
-  --options-max-height: calc(
-    var(--options-content-height) + 2 * (var(--menu-padding-sides) + var(--border-1))
-  );
-
-  z-index: 5;
-  position: absolute;
-  display: flex;
-  flex-flow: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  box-sizing: border-box;
-  max-height: min(var(--available-height, 100vh), var(--options-max-height));
-  overflow-y: auto;
-  padding: var(--menu-padding-sides);
-  border: var(--border-1) solid var(--border-disabled);
-  border-radius: var(--menu-border-radius-group);
-  background-color: var(--bg-default);
-  row-gap: var(--spacing-xs);
-  box-shadow: 0 4px 12px 0 rgb(0 0 0 / 7%);
+  @include floating-list;
 
   .select-option {
-    --color: var(--fg-default);
-    --bg-color: var(--bg-default);
-
-    display: flex;
-    flex-flow: row nowrap;
-    flex-shrink: 0;
-    box-sizing: border-box;
-    padding: 0 var(--spacing-sm);
-    user-select: none;
-    align-items: center;
-    justify-content: flex-start;
-    background-color: var(--bg-color);
-    width: 100%;
-    height: var(--menu-height);
-    border-radius: var(--menu-border-radius-item);
-    cursor: pointer;
-
-    @include animate(background-color);
-
-    &:hover {
-      --bg-color: var(--bg-muted);
-    }
-
-    &.selected {
-      --bg-color: var(--bg-action-muted);
-      --color: var(--fg-action);
-    }
-
-    span {
-      font: var(--t-menu-text);
-      color: var(--color);
-
-      @include animate(color);
-    }
+    @include floating-list-option;
   }
 }

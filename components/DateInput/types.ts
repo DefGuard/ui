@@ -1,4 +1,4 @@
-import type { Dayjs } from 'dayjs';
+import type { Dayjs, ManipulateType } from 'dayjs';
 import type { HTMLAttributes, HTMLProps, Ref } from 'react';
 import type { FieldSize } from '../FieldBox/types';
 import type { SelectOption } from '../Select/types';
@@ -9,6 +9,18 @@ export type DateRange = {
 };
 
 export type DateRangeSegment = 'start' | 'end';
+
+export type DateRangePresetKey =
+  | 'last24Hours'
+  | 'last7Days'
+  | 'last30Days'
+  | 'last3Months';
+
+export type DateRangePreset = {
+  key: DateRangePresetKey;
+  amount: number;
+  unit: ManipulateType;
+};
 
 export type DayButtonVariant =
   | 'default'
@@ -35,6 +47,7 @@ export type DateInputLabels = {
   reset: string;
   cancel: string;
   apply: string;
+  presets: Record<DateRangePresetKey, string>;
 };
 
 export type DateInputProps = {

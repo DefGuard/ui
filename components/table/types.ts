@@ -5,6 +5,7 @@ export type TableFilterMessages = {
   clearButton: string;
   applyButton: string;
   emptyState: string;
+  noOptions: string;
 };
 
 export type TableHeaderMetrics = {

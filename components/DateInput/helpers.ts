@@ -8,6 +8,7 @@ import {
   weeksInGrid,
   yearSpan,
 } from './config';
+import type { DateRange, DateRangePreset } from './types';
 
 export const calendarWeekdays = (): string[] => {
   const weekStart = dayjs().startOf('isoWeek');
@@ -60,3 +61,11 @@ export const timeSelectOptions = (): SelectOption<string>[] => {
 
 export const applyTime = (date: Dayjs, time: string): Dayjs =>
   dayjs(`${date.format(dateFormat)} ${time}`, `${dateFormat} ${timeFormat}`);
+
+export const presetRange = (preset: DateRangePreset, now: Dayjs): DateRange => {
+  const end = now.startOf('hour').add(1, 'hour');
+  return {
+    start: end.subtract(preset.amount, preset.unit).toDate(),
+    end: end.toDate(),
+  };
+};

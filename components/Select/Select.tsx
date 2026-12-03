@@ -12,37 +12,29 @@ import {
   useInteractions,
 } from '@floating-ui/react';
 import clsx from 'clsx';
-import { type JSX, type Key, useCallback, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { isPresent } from '../../utils/isPresent';
 import { FieldBox } from '../FieldBox/FieldBox';
 import { FieldError } from '../FieldError/FieldError';
 import { FieldLabel } from '../FieldLabel/FieldLabel';
-import type {
-  SelectMultiProps,
-  SelectOption,
-  SelectProps,
-  SelectSingleProps,
-} from './types';
+import type { SelectOption, SelectProps } from './types';
 
-export function Select<T>(props: SelectSingleProps<T>): JSX.Element;
-export function Select<T>(props: SelectMultiProps<T>): JSX.Element;
-
-export function Select<T>(props: SelectProps<T, boolean>) {
+export const Select = <T,>({
+  label,
+  helper,
+  options,
+  value,
+  onChange,
+  className,
+  placeholder,
+  testId,
+  error,
+  visibleOptions,
+  size = 'default',
+  disabled = false,
+  required = false,
+}: SelectProps<T>) => {
   const labelId = useId();
-
-  const {
-    label,
-    helper,
-    options,
-    className,
-    placeholder,
-    testId,
-    error,
-    visibleOptions,
-    size = 'default',
-    disabled = false,
-    required = false,
-  } = props;
 
   const [floatingOpen, setFloatingOpen] = useState(false);
 
@@ -67,17 +59,7 @@ export function Select<T>(props: SelectProps<T, boolean>) {
     whileElementsMounted: autoUpdate,
   });
 
-  const isMulti = props.multiple;
-
-  const selectedLabel = useMemo(() => {
-    if (isMulti) return null;
-    return (props as SelectSingleProps<T>).value?.label ?? null;
-  }, [isMulti, props.value, props]);
-
-  const selectedKeys = useMemo((): Set<Key> => {
-    if (isMulti) return new Set();
-    return new Set([props.value.key]);
-  }, [isMulti, props.value]);
+  const selectedLabel = value?.label ?? null;
 
   const floatingVars = useMemo(() => {
     const res: Record<string, number> = {};
@@ -87,16 +69,11 @@ export function Select<T>(props: SelectProps<T, boolean>) {
     return res;
   }, [visibleOptions]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: onChange
-  const handleChange = useCallback(
-    (option: SelectOption<T>, isSelected: boolean) => {
-      if (isMulti) return;
-      if (isSelected) return;
-      (props as SelectSingleProps<T>).onChange(option);
-      setFloatingOpen(false);
-    },
-    [isMulti, props.onChange, setFloatingOpen],
-  );
+  const handleChange = (option: SelectOption<T>, isSelected: boolean) => {
+    if (isSelected) return;
+    onChange(option);
+    setFloatingOpen(false);
+  };
 
   const click = useClick(context, {
     toggle: true,
@@ -155,7 +132,7 @@ export function Select<T>(props: SelectProps<T, boolean>) {
             {...getFloatingProps()}
           >
             {options.map((option) => {
-              const isSelected = selectedKeys.has(option.key);
+              const isSelected = option.key === value?.key;
               return (
                 <div
                   className={clsx('select-option', {
@@ -176,4 +153,4 @@ export function Select<T>(props: SelectProps<T, boolean>) {
       )}
     </>
   );
-}
+};

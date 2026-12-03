@@ -68,13 +68,18 @@ export const TableHeaderFilterFloating = <T extends string | number>({
         )}
       </div>
       <Divider spacing={ThemeSpacing.Lg} />
-      <Search
-        placeholder={messages.searchPlaceholder}
-        initialValue={search}
-        onChange={setSearch}
-        value={search}
-      />
-      <SizedBox height={ThemeSpacing.Md} />
+      {options.length === 0 && <p className="empty">{messages.noOptions}</p>}
+      {options.length > 0 && (
+        <>
+          <Search
+            placeholder={messages.searchPlaceholder}
+            initialValue={search}
+            onChange={setSearch}
+            value={search}
+          />
+          <SizedBox height={ThemeSpacing.Md} />
+        </>
+      )}
       {visibleOptions.length > 0 && (
         <>
           <div className="options" role="list">
@@ -111,7 +116,9 @@ export const TableHeaderFilterFloating = <T extends string | number>({
           />
         </>
       )}
-      {visibleOptions.length === 0 && <p className="empty">{messages.emptyState}</p>}
+      {options.length > 0 && visibleOptions.length === 0 && (
+        <p className="empty">{messages.emptyState}</p>
+      )}
     </div>
   );
 };

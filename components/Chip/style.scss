@@ -1,72 +1,101 @@
 .chip {
   --bg: var(--bg-emphasis);
+  --color: var(--fg-faded);
+  --icon-color: var(--fg-muted);
 
-  box-sizing: border-box;
-  border-radius: var(--radius-full);
-  color: var(--fg-faded);
-  background-color: var(--bg);
+  display: inline-flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: flex-start;
   flex-grow: 0;
   flex-shrink: 0;
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background-color: var(--bg);
+  color: var(--color);
   user-select: none;
 
-  @include animate(background-color);
-
-  &:not(.dismiss) {
-    display: inline-flex;
-    flex-flow: row nowrap;
-    align-items: center;
-  }
-
-  &.dismiss {
-    display: inline-grid;
-    grid-template-columns: 1fr 20px;
-    column-gap: var(--spacing-xs);
-    align-items: center;
-  }
+  @include animate(background-color, border-color, color);
 
   &.size-sm {
     height: var(--size-md);
-
-    &:not(.dismiss) {
-      padding: 0 var(--spacing-sm);
-    }
+    padding: 0 var(--spacing-sm);
 
     &.dismiss {
-      padding: 0 var(--spacing-xs) 0 var(--spacing-sm);
+      padding-right: var(--spacing-xs);
     }
   }
 
   &.size-lg {
     height: var(--size-xl);
-
-    &:not(.dismiss) {
-      padding: 0 var(--spacing-md);
-    }
+    padding: 0 var(--spacing-md);
 
     &.dismiss {
-      padding: 0 var(--spacing-sm) 0 var(--spacing-md);
+      padding-right: var(--spacing-sm);
     }
   }
 
-  &:hover {
-    color: var(--fg-default);
-    background-color: var(--bg-active);
+  &.selectable {
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--border-action);
+      outline-offset: 2px;
+    }
   }
 
-  & > span {
+  &.variant-standard {
+    &:hover,
+    &.active {
+      --bg: var(--bg-active);
+      --color: var(--fg-default);
+      --icon-color: var(--fg-default);
+    }
+  }
+
+  &.variant-action {
+    --bg: var(--bg-default);
+    --border-color: var(--border-action-disabled);
+
+    border: var(--border-1) solid var(--border-color);
+
+    &:hover,
+    &.active {
+      --border-color: var(--border-action);
+      --color: var(--fg-action);
+      --icon-color: var(--fg-action);
+    }
+
+    &.active {
+      --bg: var(--bg-action-muted);
+    }
+
+    &.size-lg.dismiss {
+      padding-right: var(--spacing-xs);
+    }
+  }
+
+  & > .icon-track {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    margin-right: var(--spacing-sm);
+    pointer-events: none;
+  }
+
+  & > .text {
+    min-width: 0;
     font: var(--t-button-label-primary);
     color: currentColor;
-
-    @include animate(color);
   }
 
-  .dismiss-track {
-    height: 20px;
-    width: 20px;
-    flex-shrink: 0;
-    flex-grow: 0;
+  & > .dismiss-track {
     --icon-color: var(--fg-disabled);
 
+    width: 20px;
+    height: 20px;
+    flex: none;
+    margin-left: var(--spacing-xs);
     cursor: pointer;
 
     &:hover {
