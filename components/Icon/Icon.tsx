@@ -127,6 +127,7 @@ import { IconSync } from './icons/IconSync';
 import { IconSystemTheme } from './icons/IconSystemTheme';
 import { IconTableSettings } from './icons/IconTableSettings';
 import { IconToken } from './icons/IconToken';
+import { IconTrafficMonitoring } from './icons/IconTrafficMonitoring';
 import { IconTransactions } from './icons/IconTransactions';
 import { IconTutorial } from './icons/IconTutorial';
 import { IconTutorialNotAvailable } from './icons/IconTutorialNotAvailable';
@@ -484,6 +485,8 @@ export const Icon = <T extends IconKindValue>({
         return IconDeviceAttestation;
       case 'table-settings':
         return IconTableSettings;
+      case 'traffic-monitoring':
+        return IconTrafficMonitoring;
     }
   }, [iconKind]);
 

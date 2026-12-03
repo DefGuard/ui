@@ -148,6 +148,7 @@ export const IconKind = {
   SoftwareKey: 'software-key',
   DeviceAttestation: 'device-attestation',
   TableSettings: 'table-settings',
+  TrafficMonitoring: 'traffic-monitoring',
 } as const;
 
 export type IconKindValue = (typeof IconKind)[keyof typeof IconKind];
