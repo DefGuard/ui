@@ -46,6 +46,7 @@ export const MultiSelect = <T extends MultiSelectValue>({
   error,
   placeholder,
   noResultsText,
+  allSelectedText,
   visibleOptions,
   testId,
   required = false,
@@ -207,7 +208,11 @@ export const MultiSelect = <T extends MultiSelectValue>({
     }
   };
 
-  const showNoResults = filteredOptions.length === 0 && isPresent(noResultsText);
+  const allSelected =
+    options.length > 0 && options.every((option) => selectedValues.has(option.value));
+  const emptyText =
+    allSelected && isPresent(allSelectedText) ? allSelectedText : noResultsText;
+  const showNoResults = filteredOptions.length === 0 && isPresent(emptyText);
 
   return (
     <>
@@ -276,6 +281,10 @@ export const MultiSelect = <T extends MultiSelectValue>({
           <MultiSelectFloating
             ref={refs.setFloating}
             boxProps={getFloatingProps({
+              // a press on the list scrollbar would otherwise blur the search input, which closes the list
+              onMouseDown: (event) => {
+                event.preventDefault();
+              },
               style: {
                 position: 'absolute',
                 ...floatingStyles,
@@ -286,7 +295,7 @@ export const MultiSelect = <T extends MultiSelectValue>({
             activeIndex={activeIndex}
             listRef={listRef}
             getItemProps={getItemProps}
-            noResultsText={showNoResults ? noResultsText : undefined}
+            noResultsText={showNoResults ? emptyText : undefined}
             onSelect={selectOption}
           />
         </FloatingPortal>
@@ -334,9 +343,6 @@ const MultiSelectFloating = <T extends MultiSelectValue>({
             }}
             {...getItemProps({
               active: isActive,
-              onMouseDown: (event) => {
-                event.preventDefault();
-              },
               onClick: () => {
                 onSelect(option);
               },

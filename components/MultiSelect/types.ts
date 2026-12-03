@@ -12,6 +12,7 @@ export interface MultiSelectProps<T extends MultiSelectValue> {
   error?: string;
   placeholder?: string;
   noResultsText?: string;
+  allSelectedText?: string;
   visibleOptions?: number;
   testId?: string;
   required?: boolean;
