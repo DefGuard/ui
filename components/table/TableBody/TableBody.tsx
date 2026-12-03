@@ -222,6 +222,8 @@ export const TableBody = <T extends RowData>({
   });
 
   const { rows } = table.getRowModel();
+  // with a load-more row below, the header is not the bottom edge of the table
+  const noRows = rows.length === 0 && !hasNextPage;
   const scrollParentRef = useRef<HTMLDivElement>(null);
   const maxTableHeight = useTableHeight(scrollParentRef, !isPresent(maxVisibleRows));
   useEndOverflowClass(scrollParentRef);
@@ -432,7 +434,7 @@ export const TableBody = <T extends RowData>({
                 className="table-virtual-body"
                 style={{ height: `${contentHeight + endClearance}px` }}
               >
-                <TableHeader>
+                <TableHeader className={clsx({ 'no-rows': noRows })}>
                   {hasSelectColumn && (
                     <TableSelectionCell
                       selected={table.getIsAllRowsSelected()}
