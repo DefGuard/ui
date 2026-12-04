@@ -3,12 +3,14 @@
     --chips-padding-block: calc(
       (var(--input-size-primary) - 2 * var(--border-1) - var(--size-md)) / 2
     );
+    --padding-inline-start: var(--input-spacing-lg);
 
     min-height: var(--input-size-primary);
     padding-block: var(--chips-padding-block);
+    padding-inline-start: var(--padding-inline-start);
 
     &.has-chips {
-      padding-inline-start: var(--spacing-sm);
+      --padding-inline-start: var(--spacing-sm);
     }
 
     & > .chips-container {
