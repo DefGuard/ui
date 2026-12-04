@@ -16,7 +16,8 @@ export const DrawerFoundation = ({
   hideBackdrop,
   id,
   positionerClassName,
-}: Omit<ModalBase, 'onClose'>) => {
+  onClose,
+}: ModalBase) => {
   const openRef = useRef(isOpen);
 
   useEffect(() => {
@@ -37,6 +38,7 @@ export const DrawerFoundation = ({
           {!hideBackdrop && (
             <motion.div
               className="backdrop"
+              onClick={onClose ?? undefined}
               style={{
                 backgroundColor: '#000000',
               }}

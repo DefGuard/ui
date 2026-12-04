@@ -5,7 +5,6 @@ import type { SelectionOption } from '../../../../components/SelectionSection/ty
 import { ThemeSpacing } from '../../../types';
 import { Button } from '../../Button/Button';
 import { Checkbox } from '../../Checkbox/Checkbox';
-import { Divider } from '../../Divider/Divider';
 import { Search } from '../../Search/Search';
 import { SizedBox } from '../../SizedBox/SizedBox';
 import type { TableFilterMessages } from '../types';
@@ -61,13 +60,14 @@ export const TableHeaderFilterFloating = <T extends string | number>({
             onClick={() => {
               setSelected(new Set());
               setSearch('');
+              onChange([]);
             }}
           >
             {messages.clearButton}
           </button>
         )}
       </div>
-      <Divider spacing={ThemeSpacing.Lg} />
+      <SizedBox height={ThemeSpacing.Md} />
       {options.length === 0 && <p className="empty">{messages.noOptions}</p>}
       {options.length > 0 && (
         <>

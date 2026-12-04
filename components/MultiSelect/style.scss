@@ -5,9 +5,10 @@
     );
 
     min-height: var(--input-size-primary);
+    padding-block: var(--chips-padding-block);
 
     &.has-chips {
-      padding: var(--chips-padding-block) var(--spacing-sm);
+      padding-inline-start: var(--spacing-sm);
     }
 
     & > .chips-container {

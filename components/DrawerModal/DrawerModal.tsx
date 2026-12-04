@@ -19,6 +19,7 @@ export const DrawerModal = ({
   return (
     <DrawerFoundation
       {...foundationProps}
+      onClose={onClose}
       contentClassName={clsx('drawer-modal', contentClassName)}
       positionerClassName="drawer-positioner"
     >
