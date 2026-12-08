@@ -281,6 +281,11 @@ export const TableBody = <T extends RowData>({
     );
     flexColumnIdsRef.current = flexColumnIds;
 
+    const flexFillMin = table.options.meta?.flexFillMin;
+    if (isPresent(flexFillMin)) {
+      for (const id of Object.keys(flexFillMin)) delete flexFillMin[id];
+    }
+
     if (!flexColumns.length && !releasedIds.length) return;
 
     let fixedColumnsWidth = 0;
@@ -295,10 +300,22 @@ export const TableBody = <T extends RowData>({
       }
     }
 
-    const availableFlexWidth = Math.max(
-      flexBaseWidth,
-      width - actionColumnsWidth - fixedColumnsWidth,
-    );
+    const fillWidth = width - actionColumnsWidth - fixedColumnsWidth;
+    const availableFlexWidth = Math.max(flexBaseWidth, fillWidth);
+
+    // a filler column takes the spare width instead, so flex columns there resize freely
+    const hasFiller = columns.some((column) => column.columnDef.meta?.filler);
+    if (isPresent(flexFillMin) && !hasFiller) {
+      for (const column of flexColumns) {
+        const otherFlexWidth = flexColumns
+          .filter((other) => other.id !== column.id)
+          .reduce((sum, other) => sum + getColumnBaseSize(other), 0);
+        flexFillMin[column.id] = Math.max(
+          column.columnDef.minSize ?? 20,
+          Math.round(fillWidth - otherFlexWidth),
+        );
+      }
+    }
 
     const totalFlexBase = flexBaseWidth || flexColumns.length;
     table.setColumnSizing((prev) => {
@@ -342,13 +359,19 @@ export const TableBody = <T extends RowData>({
     };
   }, []);
 
-  const visibleColumnsKey = columnsContext.visibleColumnIds.join(',');
+  // base sizes change when a resize preference is saved or reset
+  const columnLayoutKey = visibleLeafColumns
+    .map(
+      ({ id, columnDef }) =>
+        `${id}:${columnDef.size ?? ''}:${columnDef.meta?.flex ?? ''}`,
+    )
+    .join(',');
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refits when columns are hidden, shown or reordered
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refits when columns are hidden, shown, reordered or resized
   useLayoutEffect(() => {
     const scrollParent = scrollParentRef.current;
     if (scrollParent) applyFlexSizing(scrollParent);
-  }, [visibleColumnsKey]);
+  }, [columnLayoutKey]);
 
   const contentHeight = rowVirtualizer.getTotalSize();
   const rowsEndOffset = contentHeight - virtualizedPaddingBottom;
