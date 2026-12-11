@@ -9,6 +9,11 @@
   font: var(--t-input-title);
   color: var(--fg-neutral);
 
+  // The global span rule in _base.scss sets --fg-default, so the text span must inherit.
+  & > span {
+    color: inherit;
+  }
+
   .required-icon {
     position: absolute;
     left: 0;
