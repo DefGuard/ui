@@ -11,10 +11,7 @@ export type DateRange = {
 export type DateRangeSegment = 'start' | 'end';
 
 export type DateRangePresetKey =
-  | 'last24Hours'
-  | 'last7Days'
-  | 'last30Days'
-  | 'last3Months';
+  'last24Hours' | 'last7Days' | 'last30Days' | 'last3Months';
 
 export type DateRangePreset = {
   key: DateRangePresetKey;
@@ -23,11 +20,7 @@ export type DateRangePreset = {
 };
 
 export type DayButtonVariant =
-  | 'default'
-  | 'selected'
-  | 'range-start'
-  | 'range-end'
-  | 'in-range';
+  'default' | 'selected' | 'range-start' | 'range-end' | 'in-range';
 
 export type DateRangePreview = {
   start: Date | null;
